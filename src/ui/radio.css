@@ -1,0 +1,48 @@
+/* Campus radio pill + panel. Lives in the HUD top bar, next to the clock. Imported by radio.ts. */
+.topbar-right { display: flex; gap: 10px; align-items: center; }
+.radio { position: relative; }
+.radio-bar { display: flex; align-items: center; gap: 8px; }
+.radio-pill {
+  background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; border: 0; color: var(--ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); padding: 10px 14px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer;
+  max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.radio-pill kbd { font: inherit; opacity: 0.6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.radio.playing .radio-pill { background: var(--brick); color: #fff; }
+.radio.open .radio-pill { box-shadow: 0 0 0 2px var(--brick), 0 6px 18px rgba(0, 0, 0, 0.15); }
+
+/* The YouTube player stays mounted so music keeps playing, but is invisible (audio only).
+   Not display:none: some browsers throttle or stop hidden iframes. */
+.radio-screen { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.radio-screen iframe { width: 1px; height: 1px; border: 0; }
+
+.radio-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); width: 280px; padding: 12px; display: grid; gap: 10px;
+  background: var(--glass); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+}
+.radio-stations { display: grid; gap: 6px; }
+.radio-stations button {
+  text-align: left; border: 2px solid transparent; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+  background: rgba(43, 33, 27, 0.06); color: var(--ink); font: 13px 'DM Sans', sans-serif;
+}
+.radio-stations button b { display: block; font: 600 15px Fraunces, serif; }
+.radio-stations button small { opacity: 0.65; font-size: 11px; }
+.radio-stations button.on { border-color: var(--brick); background: rgba(168, 85, 58, 0.12); }
+.radio-now {
+  font-size: 12px; font-weight: 700; padding: 6px 8px; border-radius: 8px; background: rgba(43, 33, 27, 0.08);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.radio-controls { display: flex; align-items: center; gap: 8px; }
+.radio-controls button {
+  width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; font-size: 15px;
+  background: var(--brick); color: #fff; display: grid; place-items: center;
+}
+.radio-vol { flex: 1; padding: 0; accent-color: var(--brick); background: none; border: 0; }
+
+@media (max-width: 720px), (pointer: coarse) {
+  .topbar-right { gap: 6px; }
+  .topbar-right .clock { white-space: nowrap; padding: 10px; }
+  .radio-pill kbd { display: none; }
+  .radio-pill { max-width: 120px; padding: 10px; }
+  .radio-panel { width: min(280px, calc(100vw - 28px)); }
+}

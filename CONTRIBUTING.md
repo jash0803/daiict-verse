@@ -1,0 +1,246 @@
+# Contributing to DA-IICT Verse
+
+Thanks for wanting to help. DA-IICT Verse is a student-made, unofficial 3D playground of the DA-IICT campus. It's built on [OpenStreetMap](https://www.openstreetmap.org/) data. Students, alumni, OSM mappers, writers, and anyone who knows the campus can contribute.
+
+This guide covers:
+
+1. [Where the project is going](#where-the-project-is-going)
+2. [Ways to contribute](#ways-to-contribute)
+3. [Good first contributions](#good-first-contributions)
+4. [Development setup](#development-setup)
+5. [How the code works](#how-the-code-works)
+6. [Fixing the map (OpenStreetMap)](#fixing-the-map-openstreetmap)
+7. [Writing game content](#writing-game-content)
+8. [Code conventions](#code-conventions)
+9. [Pull request process](#pull-request-process)
+10. [Ground rules](#ground-rules)
+
+---
+
+## Where the project is going
+
+**The goal is a chill, multiplayer, walk-or-cycle sandbox of DA-IICT** that feels like campus to anyone who has lived there. There's no ending. You arrive as a Fresher at the Main Gate, find your hostel wing, make it to an LT on time, grab Maggi at Kaka's, and then roam freely, doing quests, racing friends, and hanging out.
+
+Some principles guide the decisions:
+
+- **Runs anywhere.** It's a static site plus plain Three.js. It must stay playable on a mid-range phone. Every feature should be judged by its cost in draw calls and bundle size.
+- **Real campus, stylised look.** The layout comes from real OSM data, and the visuals are low-poly and warm. Accuracy matters more than detail.
+- **Insider humour.** The content should make a DA-IICT student smile: Hinglish and Gujarati lines, campus memes, and real places. It should never be mean-spirited or target real people.
+- **Original work.** We don't copy code, art, or text from other games.
+
+### Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1. Scaffold | Vite + TS + Three.js, sky, third-person character, touch joystick | Done |
+| 2. Map pipeline | `fetch-osm.mjs` → `campus.json`; extruded buildings, path ribbons, instanced trees | Done |
+| 3. Collision | Circle-vs-polygon against footprints, plus raycast camera walls | Done |
+| 4. Landmarks and NPCs | Hand-built Main Gate, LT façades, OAT stage; students who follow the class-bell schedule; ~~dogs, peacocks, squirrels, pigeons with wander/flee state machines~~ (done: `src/npc/`) | In progress |
+| 5. Systems | ~~Full campus map with waypoints~~ (done: press M); first-day quest chain, ₹ wallet, XP levels (Fresher → Sophomore → Junior → Senior → Alumni), races with leaderboards, hostel-wing tally, achievements | Planned |
+| 6. Multiplayer | Cloudflare Worker + Durable Object room over WebSocket, about 10 Hz position updates with client interpolation, name tags, chat, online count | Planned |
+| 7. Polish | Sounds (WebAudio), path lamps at night, mobile performance, campus events (Synapse at the OAT, Navratri garba on the Ground, Exam week) | Planned |
+
+The full design, including the storyline, NPC list, systems, and the architecture approach, is in [docs/DESIGN.md](docs/DESIGN.md). Read it before starting anything big.
+
+---
+
+## Ways to contribute
+
+You don't need to write Three.js to help.
+
+| If you are… | You could… |
+|---|---|
+| A DA-IICT student or alum | Report places that look wrong, suggest quests, write NPC lines, and tell us what's missing |
+| An OSM mapper (or want to become one) | Add missing building names and heights on OpenStreetMap ([see below](#fixing-the-map-openstreetmap)) |
+| A writer | Write chatter for students, Kaka, the guard, and the strict professor, plus quest text |
+| A 3D or graphics person | Build signature landmarks from primitives, improve lighting and the sky, add water shaders |
+| A web developer | Build HUD features, quests, multiplayer, accessibility, and performance work |
+| A tester | Play on your phone or laptop and file bugs with screenshots |
+
+---
+
+## Good first contributions
+
+- **Name the unnamed buildings.** About 17 small structures on campus have no name in OSM. Fix them on OpenStreetMap.
+- **Add building heights.** Only 22 of 52 buildings have `building:levels` set. If you know how many floors a building has, add the tag in OSM.
+- **Write NPC lines.** Short and funny lines with real campus flavour. See [Writing game content](#writing-game-content).
+- **Add path lamps at night.** Use instanced lamp posts along footways that light up when it's dark (see `updateSky` in `src/main.ts`).
+- **Build a landmark.** For example, build the Main Gate from boxes and cylinders in a new `src/world/landmarks.ts`.
+- **Add a settings panel.** Options for shadows on/off, pixel ratio, and mouse sensitivity, saved to `localStorage`.
+- **Split the bundle.** The production build warns that the chunk is over 500 kB. Investigate code-splitting or a lighter loading path.
+
+Look for issues labelled **`good first issue`** and **`help wanted`**. If you start something, comment on the issue so two people don't do the same work.
+
+---
+
+## Development setup
+
+**Requirements:** Node.js **20.19+ or 22.12+**, npm, and a browser with WebGL2.
+
+```bash
+# 1. Fork the repo on GitHub, then:
+git clone https://github.com/<your-username>/daiict-verse.git
+cd daiict-verse
+npm install
+
+# 2. Run it
+npm run dev            # http://localhost:5173
+
+# 3. Before opening a PR
+npm run build          # must pass: runs tsc type-check + vite build
+```
+
+Useful while developing:
+
+- `?hour=<0-24>` in the URL overrides the IST clock, so `?hour=20` shows night and `?hour=18` shows dusk.
+- `window.__verse` (dev only) exposes `player`, `cam` and `renderer`. For example, `__verse.player.x = 0` teleports you.
+- `src/data/campus.json` is committed, so **you don't need network access to OSM** to work on the game.
+
+---
+
+## How the code works
+
+```
+OpenStreetMap ──(Overpass API)──▶ scripts/fetch-osm.mjs ──▶ src/data/campus.json
+                                                                   │
+                                                                   ▼
+             src/world/campus.ts  (buildCampus) ──▶ merged meshes, solids, labels
+                                                                   │
+src/player/input.ts ─▶ src/main.ts (game loop) ◀── src/world/collision.ts
+                              │
+                              ├─▶ src/ui/minimap.ts
+                              └─▶ src/ui/labels.ts
+```
+
+**Coordinates.** Everything is in metres in a local frame. The origin is the campus centroid, `x` points **east**, and `z` points **south**. `y` is up. The fetch script projects lat/lon into this frame.
+
+**Map pipeline (`scripts/fetch-osm.mjs`).**
+- It queries Overpass for everything inside the campus boundary (OSM way [398144592](https://www.openstreetmap.org/way/398144592)) plus roads within 15 m of it. It tries several mirrors and retries on failure.
+- It caches the raw response in `.cache/osm.json`, which is git-ignored.
+- It stitches multipolygon relations into rings, projects them to metres, and sorts features into `buildings`, `areas` (pitch, water, wood, garden, parking), `paths`, `pois`, and the Main `gate`.
+- Building height comes from `height`. Otherwise it uses `building:levels × 3.5 m`, and falls back to a default per building type.
+
+```bash
+npm run fetch-osm               # re-bake from the cache
+npm run fetch-osm -- --refresh  # download fresh data from OSM
+```
+
+**World building (`src/world/campus.ts`).**
+- Footprints become `ExtrudeGeometry`. Geometries that share a material are combined with `mergeGeometries`, which keeps draw calls low. **Please keep it this way.** A separate mesh per building would hurt mobile performance.
+- Colours are per-vertex, chosen in `buildingColor()` by matching the building's name and type.
+- Trees are `InstancedMesh`es, scattered with a seeded RNG (`mulberry32`) inside wood and garden areas. The seed keeps the layout the same on every load.
+- `buildCampus()` returns `solids` (footprints for collision), `labels`, and `cameraBlockers`.
+
+**Collision (`src/world/collision.ts`).** There's no physics engine. The player is a circle, and `resolve(x, z, r)` pushes it out of any building footprint and keeps it inside the campus boundary. A uniform grid of 16 m cells makes lookups cheap.
+
+**Game loop (`src/main.ts`).** It handles input → camera-relative movement → collision → character animation → third-person camera (raycast against `cameraBlockers` so it doesn't clip into walls) → HUD → render. The day/night update runs every 30 seconds from IST time.
+
+### Adding new systems
+
+As the game grows, `main.ts` should stay small. Put new features in their own modules and call them from the loop:
+
+- `src/world/landmarks.ts`: hand-built landmark meshes
+- `src/world/overrides.ts`: corrections to OSM data that can't or shouldn't be made upstream (see below)
+- `src/npc/`: NPC agents and their state machines
+- `src/content/lines.ts`: all NPC chatter and quest text, kept separate from logic
+- `src/systems/`: quests, wallet, XP, races
+- `worker/`: Cloudflare Worker and Durable Object for multiplayer
+
+If you're unsure where something goes, open an issue or a draft PR and ask.
+
+---
+
+## Fixing the map (OpenStreetMap)
+
+**The map in the game is only as good as OpenStreetMap.** If you fix a building on OSM, the fix shows up here the next time someone re-bakes the data, and it also helps every other app that uses OSM. Please fix things upstream whenever you can.
+
+### Step by step
+
+1. **Create a free account** at [openstreetmap.org](https://www.openstreetmap.org/user/new).
+2. **Learn the basics.** The [iD editor walkthrough](https://learnosm.org/en/beginner/id-editor/) takes about 15 minutes. The built-in tutorial (Help → Walkthrough) is good too.
+3. **Open the campus:** [openstreetmap.org/way/398144592](https://www.openstreetmap.org/way/398144592), then click **Edit**.
+4. **Make your fix.** Common fixes for us:
+   - Add `name=*` to unnamed buildings (for example `name=Kaka's Shop`).
+   - Add `building:levels=*` (the number of floors above ground). This sets the height in the game.
+   - Correct footprints, add missing buildings, footways, gardens, or courts.
+   - Add individual trees as `natural=tree` nodes.
+5. **Write a clear changeset comment**, for example *"Add building levels to DA-IICT hostel wings (local knowledge)"*.
+6. **Re-bake and check in the game:**
+   ```bash
+   npm run fetch-osm -- --refresh
+   npm run dev
+   ```
+   New edits can take a few minutes to reach the Overpass mirrors.
+7. **Open a PR** with the updated `src/data/campus.json` and a link to your OSM changeset.
+
+### OSM rules you must follow
+
+- **Use your own knowledge** (walking around, counting floors) and the imagery layers built into the editor (Bing, Esri, and others).
+- **Do not trace or copy from Google Maps or Google Earth, or any other source not explicitly licensed for OSM.** This is a copyright violation, and the OSM community will revert it. See [OSM's copyright guidance](https://wiki.openstreetmap.org/wiki/Copyright).
+- Don't add private details (room numbers of individual people, security-sensitive information).
+- Don't map things that don't exist. Don't add game-only stuff to OSM.
+
+### When not to edit OSM
+
+Some things belong in the game but not in OSM. Examples are a stylised height for one building, a game-only spawn point, or a hand-built landmark that replaces an OSM footprint. Put those in `src/world/overrides.ts` (create it if it doesn't exist yet) with a comment explaining why.
+
+### Attribution
+
+The data is © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). The attribution on the welcome screen must stay visible. Don't remove it.
+
+---
+
+## Writing game content
+
+NPC lines, quest text, and signs are a big part of what makes this feel like DA-IICT.
+
+- **Keep it short.** One line, readable in about 2 seconds.
+- **Use the campus voice.** Hinglish and Gujarati are welcome, and so are real places, inside jokes, and exam-week pain.
+- **Keep it kind.** Joke about situations (the 8 AM LT, the Cafeteria queue, Wi-Fi in the wings), not about real, identifiable people. Nothing casteist, communal, sexist, or otherwise hateful.
+- **Use real places.** Use the names as they appear on campus so players recognise them.
+- Content goes in `src/content/lines.ts`, grouped by speaker or context. If that file doesn't exist yet, include it in your PR.
+
+Not a coder? Open an issue with the **Content idea** template and paste your lines. Someone will wire them in.
+
+---
+
+## Code conventions
+
+- **TypeScript, strict mode.** `npm run build` must pass with no type errors.
+- **Plain Three.js.** Don't add React, a game engine, or a physics engine. Discuss any new runtime dependency in an issue first, because bundle size matters.
+- **Performance first:**
+  - Merge static geometry. Use `InstancedMesh` for anything repeated (trees, lamps, benches, NPCs).
+  - Use cheap materials (`MeshLambertMaterial`, `MeshToonMaterial`). Avoid `MeshStandardMaterial` on large surfaces.
+  - Don't allocate objects (such as `new Vector3()`) inside the game loop. Reuse scratch objects.
+  - Test on a phone, or at least in Chrome DevTools' mobile emulation with CPU throttling.
+- **Determinism.** Procedural placement uses the seeded `mulberry32` RNG, not `Math.random()`, so the world looks the same for everyone. This will matter for multiplayer.
+- **Units are metres, and the frame is x = east, z = south.** Note the axis in comments when it isn't obvious.
+- **Style.** Follow the existing code: 2-space indent, single quotes, semicolons, short focused modules, and comments that explain *why*. There's no linter or formatter config yet. If you'd like to add Prettier or ESLint, open an issue.
+- **Don't commit** `dist/`, `.cache/`, `node_modules/`, or secrets.
+
+---
+
+## Pull request process
+
+1. **Open or find an issue first** for anything bigger than a small fix, so we can agree on the approach.
+2. **Create a branch** from `main`: `feat/landmark-main-gate`, `fix/collision-lt2`, `map/hostel-levels`, `content/kaka-lines`.
+3. **Keep PRs focused.** One feature or fix per PR. Don't mix big `campus.json` re-bakes with unrelated code changes.
+4. **Run `npm run build`** and play through the change locally.
+5. **For anything visual, add screenshots or a short clip** to the PR. Before/after shots help a lot.
+6. **Write a clear description:** what changed, why, and how to test it. Link the issue (`Closes #12`).
+7. **Commit messages:** use a short imperative summary, for example `Add instanced path lamps that turn on at night`.
+
+A maintainer will review your PR. Expect comments, which are normal and not a judgement on you. Once approved, it gets merged.
+
+---
+
+## Ground rules
+
+- **Be respectful.** This is a friendly student project. Be kind in issues, PRs, and reviews. Harassment or discrimination of any kind won't be tolerated.
+- **Keep it unofficial and safe.** Don't use official DA-IICT / DAU logos or imply endorsement. Don't add anything that exposes security-sensitive details about the campus.
+- **Respect licences.** Only contribute code and assets you have the right to share. Don't copy from other games. Credit third-party assets and make sure their licences allow it.
+- **Licensing of contributions.** By contributing, you agree your code is released under the project's [MIT License](LICENSE). Map data stays under the ODbL.
+
+---
+
+Questions? Open an issue with the **question** label. Welcome aboard, fresher.

@@ -1,0 +1,8 @@
+node_modules
+.cache
+dist
+.DS_Store
+
+# Local-only: reference photos and internal docs
+refs/
+docs/
