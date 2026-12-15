@@ -11,8 +11,12 @@ import { Radio } from './ui/radio';
 import { setNight } from './buildings/kit';
 import { ringBounds } from './world/geo';
 import { Animals } from './npc/animals';
+import { People } from './npc/people';
+import { Speech } from './ui/speech';
 import { FullMap } from './ui/fullmap';
 import { Waypoint } from './ui/waypoint';
+import { Systems } from './systems';
+import type { WingId } from './content/quests';
 
 const campus = campusData as unknown as Campus;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,6 +47,13 @@ scene.add(world.group);
 const collision = new Collision(world.solids, campus.boundary);
 const animals = new Animals({ campus, collision, labels: world.labels, trees: world.trees });
 scene.add(animals.mesh);
+const speech = new Speech($('labels'));
+const people = new People({
+  campus, collision, labels: world.labels,
+  doors: [...world.items.results.values()].flatMap((r) => r.doors ?? []),
+  onSay: (at, text, seconds) => speech.say(at, text, seconds),
+});
+scene.add(people.mesh);
 
 // ---------- day / night from real IST ----------
 const DAY = { sky: new THREE.Color('#9cc7e8'), fog: new THREE.Color('#d8d2bd') };
@@ -106,13 +117,18 @@ const fullmap = new FullMap(campus, {
   getWaypoint: () => waypoint.pos,
   onClose: () => canvas.focus(),
 });
+const systems = new Systems({
+  scene, campus, collision, labels: world.labels, waypoint, hud: $('hud'), input,
+  onClose: () => canvas.focus(), name: () => localStorage.getItem('daiict-verse:name') || 'You',
+});
 function openMap() {
+  systems.onMapOpen();
   fullmap.show(player.x, player.z);
   input.keys.clear(); // a held W must not keep walking behind the map
 }
 $('minimap').addEventListener('click', openMap);
 
-if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, renderer, animals, waypoint, fullmap } });
+if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, renderer, animals, people, waypoint, fullmap, systems } });
 
 const labels = new Labels($('labels'), world.labels);
 const radio = new Radio($('radio-slot'));
@@ -157,6 +173,14 @@ document.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => {
     scene.add(character.root);
   });
 });
+document.querySelectorAll<HTMLButtonElement>('.wing').forEach((b) => {
+  if (localStorage.getItem('daiict-verse:wing') === b.dataset.wing) b.classList.add('on');
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.wing').forEach((w) => w.classList.remove('on'));
+    b.classList.add('on');
+    localStorage.setItem('daiict-verse:wing', b.dataset.wing!);
+  });
+});
 let playing = false;
 $('entry-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -165,10 +189,12 @@ $('entry-form').addEventListener('submit', (e) => {
   $('player-name').textContent = nameInput.value.trim() || 'Fresher';
   welcome.hidden = true;
   hud.hidden = false;
+  systems.setWing((localStorage.getItem('daiict-verse:wing') || null) as WingId | null);
+  systems.begin();
   playing = true;
   canvas.focus();
 });
-$('home').addEventListener('click', () => { playing = false; fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
+$('home').addEventListener('click', () => { playing = false; systems.stop(); speech.clear(); fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
 $('bike-btn').addEventListener('click', () => toggleBike());
 function toggleBike() {
   player.riding = !player.riding;
@@ -202,6 +228,7 @@ renderer.setAnimationLoop(() => {
   const time = clock.elapsedTime;
   for (const r of world.items.results.values()) r.update?.(dt, time);
   animals.update(dt, player, skyState, playing);
+  people.update(dt, player, skyState, playing);
 
   if ((skyTimer -= dt) <= 0) {
     skyTimer = 30;
@@ -218,14 +245,14 @@ renderer.setAnimationLoop(() => {
     if (input.tapped('Escape') && fullmap.open) fullmap.hide();
     const look = input.consumeLook();
     // While the map is open the world keeps running, but the player stands still.
-    if (fullmap.open) look.x = look.y = look.zoom = 0;
+    if (fullmap.open || systems.blocking) look.x = look.y = look.zoom = 0;
     cam.yaw -= look.x * 0.005;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + look.y * 0.004, 0.05, 1.2);
     cam.dist = THREE.MathUtils.clamp(cam.dist + look.zoom * 1.2, 3.5, 30);
 
-    const { x: ax, y: ay } = fullmap.open ? { x: 0, y: 0 } : input.axes();
+    const { x: ax, y: ay } = fullmap.open || systems.blocking ? { x: 0, y: 0 } : input.axes();
     const sprint = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
-    const maxSpeed = player.riding ? (sprint ? 11 : 8) : sprint ? 6 : 3.4;
+    const maxSpeed = (player.riding ? (sprint ? 11 : 8) : sprint ? 6 : 3.4) * systems.speedMult();
     const moving = ax !== 0 || ay !== 0;
     if (moving) {
       // Camera-relative movement.
@@ -295,8 +322,10 @@ renderer.setAnimationLoop(() => {
     $('place').textContent = here ? here.name : 'DA-IICT campus';
     if (fullmap.open) fullmap.draw(player, waypoint.pos, animals.dots());
     else minimap.draw(player.x, player.z, player.heading, waypoint.pos);
+    systems.update(dt, player, skyState.hour);
     waypoint.update(player.x, player.z);
     labels.update(camera, player.x, player.z);
+    speech.update(dt, camera);
   } else labels.hide();
 
   renderer.render(scene, camera);

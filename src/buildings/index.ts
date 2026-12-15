@@ -10,11 +10,17 @@ import type { Campus } from '../world/types';
 import { item as mainGate } from './main-gate';
 import { item as roadsPaths } from './roads-paths';
 import { item as water } from './water';
+import { item as admin } from './admin';
+import { item as resourceCentre } from './resource-centre';
+import { item as facultyBlocks } from './faculty-blocks';
 
 export const MODULES: ItemModule[] = [
   mainGate,
   roadsPaths,
   water,
+  admin,
+  resourceCentre,
+  facultyBlocks,
   // 1 main-gate, 2 roads-paths, 3 water, 4 admin, ... (added by agents, in order)
 ];
 

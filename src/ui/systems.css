@@ -1,0 +1,98 @@
+/* Phase 5 systems HUD: status chip, quest tracker, toasts, prompt, race timer, shop + journal. Imported by systemsHud.ts. */
+.sys-status, .sys-tracker, .sys-prompt, .sys-race, .sys-journal-btn, .sys-perk, .sys-toast {
+  background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; color: var(--ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+}
+.sys-status { position: absolute; top: 70px; left: 14px; width: 220px; padding: 9px 12px 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+.sys-level { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sys-level strong { font: 600 16px Fraunces, serif; }
+.sys-level span { font-size: 11px; opacity: 0.65; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sys-rupees { grid-row: 1; grid-column: 2; font: 700 15px 'DM Sans', sans-serif; color: var(--leaf); font-variant-numeric: tabular-nums; }
+.sys-xpbar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(43, 33, 27, 0.14); overflow: hidden; }
+.sys-xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #d8a33a, var(--brick)); border-radius: inherit; transition: width 0.4s; }
+
+.sys-tracker { position: absolute; top: 142px; left: 14px; width: 260px; padding: 10px 13px; border-left: 4px solid #f0b84a; }
+.sys-tracker small { display: block; font-size: 10px; letter-spacing: 0.14em; opacity: 0.6; margin-bottom: 3px; }
+.sys-tracker strong { font: 600 14px/1.3 'DM Sans', sans-serif; display: block; }
+.sys-tracker em { display: block; margin-top: 4px; font-size: 12px; font-style: normal; opacity: 0.7; }
+
+.sys-journal-btn { position: absolute; top: 70px; left: 244px; border: 0; padding: 9px 12px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
+.sys-journal-btn:hover { background: var(--brick); color: #fff; }
+.sys-journal-btn kbd, .sys-prompt kbd, .sys-x kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+
+.sys-toasts { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+.sys-toast { padding: 8px 14px; font: 600 13px 'DM Sans', sans-serif; display: flex; gap: 8px; align-items: center; animation: sys-in 0.25s ease-out; transition: opacity 0.5s, transform 0.5s; }
+.sys-toast.out { opacity: 0; transform: translateY(-6px); }
+.sys-toast.gold { background: #2b211b; color: #f6d28a; font-size: 15px; padding: 11px 18px; }
+.sys-toast.xp { color: #8a5a0e; }
+.sys-toast.money { color: var(--leaf); }
+.sys-toast .ico { font-size: 18px; }
+@keyframes sys-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } }
+
+.sys-prompt { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); border: 0; padding: 11px 18px; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; animation: sys-in 0.2s; }
+.sys-prompt kbd { background: var(--brick); color: #fff; opacity: 1; border: 0; padding: 2px 7px; margin-right: 6px; }
+.sys-prompt:hover { filter: brightness(1.05); }
+
+.sys-race { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 18px; text-align: center; min-width: 170px; border-bottom: 4px solid #e2603f; }
+.sys-race small { display: block; font-size: 10px; letter-spacing: 0.16em; opacity: 0.6; }
+.sys-race strong { display: block; font: 600 28px Fraunces, serif; font-variant-numeric: tabular-nums; }
+.sys-race span { font-size: 12px; opacity: 0.7; }
+.sys-count { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); font: italic 600 110px Fraunces, serif; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); pointer-events: none !important; animation: sys-in 0.25s; }
+.sys-perk { position: absolute; top: 142px; right: 14px; padding: 7px 12px; font: 700 12px 'DM Sans', sans-serif; color: #8a5a0e; }
+
+.sys-modal { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: rgba(20, 16, 12, 0.5); backdrop-filter: blur(3px); padding: 18px; }
+.sys-card { width: min(460px, 100%); max-height: calc(100vh - 36px); overflow: auto; background: var(--paper); color: var(--ink); border-radius: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4); padding: 20px 22px; }
+.sys-card.wide { width: min(640px, 100%); }
+.sys-card header { display: flex; align-items: flex-start; gap: 12px; }
+.sys-card header > div:first-child { flex: 1; }
+.sys-card small { font-size: 10px; letter-spacing: 0.16em; opacity: 0.6; }
+.sys-card h2 { font: 600 26px/1.1 Fraunces, serif; margin: 4px 0 0; }
+.sys-card .greet { margin: 6px 0 0; font-style: italic; opacity: 0.75; }
+.sys-wallet { font: 700 18px 'DM Sans', sans-serif; color: var(--leaf); padding-top: 14px; }
+.sys-x { border: 0; background: rgba(43, 33, 27, 0.08); color: var(--ink); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: 700 13px 'DM Sans', sans-serif; }
+.sys-x:hover { background: var(--brick); color: #fff; }
+.sys-menu, .sys-quests, .sys-ach, .sys-tally, .sys-board ol { list-style: none; margin: 14px 0 0; padding: 0; }
+.sys-menu li, .sys-quests li, .sys-ach li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(43, 33, 27, 0.1); }
+.sys-menu li > div, .sys-quests li > div, .sys-ach li > div { flex: 1; min-width: 0; }
+.sys-menu strong, .sys-quests strong, .sys-ach strong { display: block; font-size: 15px; }
+.sys-menu span, .sys-quests span, .sys-ach span { display: block; font-size: 12.5px; opacity: 0.7; }
+.sys-menu em, .sys-quests em { display: block; font-size: 12px; font-style: normal; color: #8a5a0e; margin-top: 2px; }
+.sys-menu button, .sys-quests button { border: 0; border-radius: 999px; background: var(--brick); color: #fff; font: 700 14px 'DM Sans', sans-serif; padding: 9px 16px; cursor: pointer; min-width: 72px; }
+.sys-menu button.poor { background: rgba(43, 33, 27, 0.2); color: rgba(43, 33, 27, 0.6); }
+.sys-quests button { background: rgba(43, 33, 27, 0.1); color: var(--ink); font-size: 12px; padding: 7px 12px; }
+.sys-quests button.on { background: #f0b84a; }
+.sys-quests li.done { opacity: 0.55; }
+.sys-quests .pill { display: inline-block; font-size: 9px; letter-spacing: 0.12em; background: #f0b84a; color: var(--ink); border-radius: 99px; padding: 1px 6px; vertical-align: middle; opacity: 1; }
+.sys-ach li { opacity: 0.5; }
+.sys-ach li.on { opacity: 1; }
+.sys-ach .ico { font-size: 22px; width: 30px; text-align: center; }
+.sys-tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.sys-tabs button { border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(43, 33, 27, 0.08); color: var(--ink); font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
+.sys-tabs button.on { background: var(--ink); color: var(--paper); }
+.sys-body > p { font-size: 13px; opacity: 0.75; }
+.sys-board { border-top: 1px solid rgba(43, 33, 27, 0.1); padding-top: 10px; margin-top: 12px; }
+.sys-board h3 { font: 600 18px Fraunces, serif; margin: 0; }
+.sys-board > p { font-size: 12.5px; opacity: 0.7; margin: 2px 0 0; }
+.sys-board .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sys-board h4 { font-size: 13px; margin: 10px 0 0; }
+.sys-board h4 small { font-weight: 500; letter-spacing: 0; }
+.sys-board ol { margin-top: 4px; }
+.sys-board li, .sys-tally li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.sys-board li b, .sys-tally li b { font-variant-numeric: tabular-nums; }
+.sys-board li.you, .sys-tally li.you { color: var(--brick); font-weight: 700; }
+.sys-tally li { font-size: 14px; padding: 6px 0; border-top: 1px solid rgba(43, 33, 27, 0.1); }
+
+/* Welcome-screen wing picker (index.html). */
+.wing-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.wing { border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); color: inherit; border-radius: 999px; padding: 6px 11px; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
+.wing.on { background: var(--brick); border-color: #fff; }
+
+@media (max-width: 720px), (pointer: coarse) {
+  .sys-status { top: 64px; width: 190px; }
+  .sys-tracker { top: 130px; width: 210px; }
+  .sys-journal-btn { top: 64px; left: 212px; }
+  .sys-journal-btn span, .sys-journal-btn kbd, .sys-prompt kbd { display: none; }
+  .sys-toasts { top: 190px; }
+  .sys-prompt { bottom: 150px; }
+  .sys-board .cols { grid-template-columns: 1fr; }
+}

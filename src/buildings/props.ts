@@ -41,6 +41,12 @@ const KINDS = {
   bollard: () => [C(0.1, 0.8, 0, 0.4, 0, '#d8d2c6', 8), C(0.105, 0.1, 0, 0.65, 0, PALETTE.yellow, 8)],
   dustbin: () => [C(0.25, 0.8, 0, 0.4, 0, '#2f6a3c', 10)],
   signPost: () => [C(0.04, 2.2, 0, 1.1, 0, '#5c6168'), B(0.9, 0.35, 0.04, 0, 2.05, 0, PALETTE.accent)],
+  /** Split-AC outdoor unit (0.85 × 0.6 × 0.32 m), fan grille on the front (+z). Back face at z = -0.16: wall-mount ~0.2 m out from the wall with y = mounting height, or stand on a roof. */
+  acUnit: () => [
+    B(0.85, 0.6, 0.32, 0, 0.3, 0, '#e6e3dc'),
+    { g: new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10).rotateX(Math.PI / 2).translate(0.13, 0.3, 0.165), color: '#4a4d52' },
+    B(0.04, 0.04, 0.4, -0.32, -0.02, -0.02, '#7f858c'), B(0.04, 0.04, 0.4, 0.32, -0.02, -0.02, '#7f858c'),
+  ],
 } satisfies Record<string, () => Part[]>;
 export type PropKind = keyof typeof KINDS;
 
