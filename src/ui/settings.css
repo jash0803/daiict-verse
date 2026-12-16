@@ -25,6 +25,9 @@
   font: 700 13px 'DM Sans', sans-serif; color: var(--ink);
 }
 .settings-seg button.on { background: var(--brick); color: #fff; }
+.settings-time-seg { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.settings-time-seg button { padding-inline: 2px; font-size: 11px; }
+.settings-time { float: right; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .settings-hint { margin: 8px 2px 0; font-size: 13px; opacity: 0.75; min-height: 1.3em; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 10px 2px; border-top: 1px solid rgba(43, 33, 27, 0.12); font-weight: 700; cursor: pointer; }
 .settings-switch {

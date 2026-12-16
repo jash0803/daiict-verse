@@ -61,6 +61,22 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
 .key { opacity: 0.7; margin-left: 6px; }
 .intro-note { margin-top: 14px; font-size: 13px; opacity: 0.7; }
 .welcome-footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; letter-spacing: 0.12em; opacity: 0.6; }
+.welcome-footer a { color: inherit; text-underline-offset: 3px; }
+
+@media (min-width: 721px) and (max-height: 900px) {
+  #welcome { padding-block: 18px; }
+  h1 { margin: 8px 0; }
+  .welcome-copy p { margin-bottom: 12px; }
+  #entry-form { padding: 12px 16px 14px; }
+  form label { margin: 12px 0 5px; }
+  input { padding: 10px 13px; }
+  .look-picker { gap: 5px; margin-top: 10px; }
+  .look-row { gap: 6px; }
+  .swatch { width: 23px; height: 23px; }
+  .entry-actions { margin-top: 12px; }
+  .primary { padding: 11px 22px; }
+  .intro-note { margin-top: 9px; }
+}
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }

@@ -68,7 +68,6 @@ const people = new People({
 });
 scene.add(people.mesh);
 const quality = new Quality({ renderer, sun, people, world: world.group, treeCount: world.trees.length, animals });
-new Settings(quality, () => canvas.focus());
 const weather = new Weather({ scene, camera, campus, ground: world.group, people, hud: document.querySelector('.topbar-right') });
 
 // ---------- day / night from real IST ----------
@@ -77,12 +76,29 @@ const DUSK = { sky: new THREE.Color('#e9a46b'), fog: new THREE.Color('#c9946e') 
 const NIGHT = { sky: new THREE.Color('#0f1a2e'), fog: new THREE.Color('#141c2c') };
 scene.fog = new THREE.Fog(DAY.fog, 120, 700);
 const hourOverride = new URLSearchParams(location.search).get('hour');
-/** Latest sky state, read by the animals every frame. */
-const skyState = { daylight: 1, hour: 12 };
-function istHour(): number {
+const TIME_HOURS: Record<string, number> = { morning: 8, afternoon: 13, evening: 17.5, night: 22 };
+let timeMode = 'morning';
+let timeBaseHour = TIME_HOURS.morning;
+let timeBaseAt = Date.now();
+function setTimeMode(mode: string) {
+  timeMode = mode;
+  if (mode !== 'real') {
+    timeBaseHour = TIME_HOURS[mode];
+    timeBaseAt = Date.now();
+  }
+  updateSky(currentHour());
+  settings.refresh();
+}
+function currentHour(): number {
+  if (timeMode !== 'real') return (timeBaseHour + (Date.now() - timeBaseAt) / 3_600_000) % 24;
   if (hourOverride !== null) return Number(hourOverride);
   const now = new Date();
   return ((now.getUTCHours() + now.getUTCMinutes() / 60 + 5.5) % 24 + 24) % 24;
+}
+/** Latest sky state, read by the animals every frame. */
+const skyState = { daylight: 1, hour: 12 };
+function istHour(): number {
+  return currentHour();
 }
 function updateSky(hour: number) {
   // Sun up ~06:30–18:30 in Gandhinagar. At night the same light becomes a high, cool moon
@@ -110,8 +126,14 @@ function updateSky(hour: number) {
   world.items.props.setNight(1 - daylight);
   skyState.daylight = daylight;
   skyState.hour = hour;
+  const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
+  $('campus-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
   return { daylight };
 }
+const settings = new Settings(quality, () => canvas.focus(), {
+  get: () => ({ mode: timeMode, hour: currentHour() }),
+  set: setTimeMode,
+});
 
 // ---------- player ----------
 const LOOK_KEY = 'daiict-verse:look';
@@ -294,6 +316,7 @@ let frame = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  settings.tick();
   for (const r of world.items.results.values()) r.update?.(dt, time);
   animals.update(dt, player, skyState, playing);
   people.update(dt, player, skyState, playing);
@@ -310,6 +333,11 @@ renderer.setAnimationLoop(() => {
   ambience.update(dt, player, skyState, playing);
 
   if (playing) {
+    if (input.tapped('KeyT')) {
+      const modes = ['morning', 'afternoon', 'evening', 'night', 'real'];
+      setTimeMode(modes[(modes.indexOf(timeMode) + 1) % modes.length]);
+      settings.refresh();
+    }
     if (input.tapped('KeyC')) setVehicle('cycle');
     if (input.tapped('KeyV')) setVehicle('scooter');
     if (input.tapped('KeyR')) radio.toggle();
