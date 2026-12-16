@@ -589,9 +589,11 @@ export function build(ctx: EventContext): EventStage {
     debugPending = false;
     const v = (window as unknown as { __verse?: { player?: { x: number; z: number; heading: number }; cam?: { yaw: number; pitch: number; dist: number } } }).__verse;
     const ux = stage.x / STAGE_R, uz = stage.z / STAGE_R; // towards the stage
-    const at = DEBUG === 'stage' ? [ux * 16, uz * 16] : DEBUG === 'wide' ? [-ux * 26, -uz * 26] : [ux * 3.5 + uz * 3, uz * 3.5 - ux * 3];
-    if (v?.player) Object.assign(v.player, { x: cx + at[0], z: cz + at[1], heading: Math.atan2(ux, uz) });
-    if (v?.cam) Object.assign(v.cam, { yaw: Math.atan2(-ux, -uz), pitch: DEBUG === 'wide' ? 0.3 : 0.16, dist: DEBUG === 'wide' ? 11 : 8 });
+    // stage: outside the pole ring, off to one side, looking at the rig; wide: from the spectators' side
+    const at = DEBUG === 'stage' ? [ux * 14 + uz * 14, uz * 14 - ux * 14] : DEBUG === 'wide' ? [-ux * 26, -uz * 26] : [ux * 3.5 + uz * 3, uz * 3.5 - ux * 3];
+    const lx = DEBUG === 'stage' ? stage.x - at[0] : ux, lz = DEBUG === 'stage' ? stage.z - at[1] : uz; // look direction
+    if (v?.player) Object.assign(v.player, { x: cx + at[0], z: cz + at[1], heading: Math.atan2(lx, lz) });
+    if (v?.cam) Object.assign(v.cam, { yaw: Math.atan2(-lx, -lz), pitch: DEBUG === 'wide' ? 0.3 : 0.16, dist: DEBUG === 'wide' ? 11 : 8 });
   };
 
   // ---- per frame

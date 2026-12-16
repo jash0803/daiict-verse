@@ -233,7 +233,7 @@ export function build(ctx: EventContext): EventStage {
   // ================================================================ moving-head beams (white/blue fans, photos 05–07)
   const BEAMS = 8, BEAM_L = 14;
   const beamMat = keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  const beams = new THREE.InstancedMesh(keep(new THREE.ConeGeometry(0.55, BEAM_L, 10, 1, true).translate(0, -BEAM_L / 2, 0)), beamMat, BEAMS);
+  const beams = new THREE.InstancedMesh(keep(new THREE.ConeGeometry(0.38, BEAM_L, 10, 1, true).translate(0, -BEAM_L / 2, 0)), beamMat, BEAMS);
   beams.frustumCulled = false;
   beams.visible = false;
   beams.renderOrder = 3;
@@ -330,11 +330,11 @@ export function build(ctx: EventContext): EventStage {
   for (const sx of [-1, 1]) for (const y of [2.4, 4.6, 6.8, 8.6]) pars.push(dot(sx * (TX - S - 0.05), y, FZ, 0.3));
   const phones: { f: Fan; i: number }[] = [];
   for (const f of fans) if (f.phone === 0) phones.push({ f, i: (f.phone = dot(0, 0, 0, 0.075, 0.14)) });
-  const NCONF = low ? 120 : 300;
+  const NCONF = low ? 160 : 420;
   const CONF0 = dots.length;
   const CONF_COL = ['#b197fc', '#f783ac', '#ffffff', '#845ef7', '#ffd43b', '#e7f5ff', '#da77f2'];
   const conf = Array.from({ length: NCONF }, () => ({ vy: 0, sway: 0, spin: 0, ph: 0, live: false }));
-  for (let i = 0; i < NCONF; i++) dot(0, -5, 0, 0.11, 0.07);
+  for (let i = 0; i < NCONF; i++) dot(0, -5, 0, 0.2, 0.13);
   const dotMesh = new THREE.InstancedMesh(keep(new THREE.CircleGeometry(0.5, 8)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false })), dots.length);
   dotMesh.frustumCulled = false;
   const setDot = (i: number) => { const d = dots[i]; m4.compose(d.p, q.setFromEuler(d.r), d.s); dotMesh.setMatrixAt(i, m4); };
@@ -378,6 +378,7 @@ export function build(ctx: EventContext): EventStage {
     jetT = 0;
     for (let i = 0; i < NCONF; i++) {
       const c = conf[i], d = dots[CONF0 + i];
+      if (c.live && !spread) continue; // still falling from the last drop
       d.p.set((rand() * 2 - 1) * (TX + 2), spread ? 1 + rand() * (TH + 1) : TH - 1 + rand() * 3, -1.5 + rand() * (L.firstTier + 1));
       c.vy = 0.55 + rand() * 0.7; c.sway = 0.2 + rand() * 0.4; c.spin = 2 + rand() * 5; c.ph = rand() * 6; c.live = true;
     }
@@ -417,7 +418,7 @@ export function build(ctx: EventContext): EventStage {
         // A confetti + CO2 drop every 16 bars at night (every 4 with ?synapse=drop).
         const every = FLAG === 'drop' ? 16 : 64;
         const n = Math.floor(beatsSeen / every);
-        if (show && n !== lastDrop) { if (lastDrop >= 0 || FLAG === 'drop') drop(false); lastDrop = n; }
+        if (show && n !== lastDrop) { if (lastDrop >= 0) drop(false); lastDrop = n; }
       }
       textMat.color.setScalar(0.85 + 0.15 * kick);
 
@@ -438,7 +439,7 @@ export function build(ctx: EventContext): EventStage {
       if (!show) return;
       jetT += dt;
       // Beams: mirrored pairs fanning in a V, half over the crowd and half up into the sky (photos 05, 06).
-      beamMat.opacity = 0.12 + 0.14 * night * (0.6 + 0.4 * kick);
+      beamMat.opacity = 0.16 + 0.18 * night * (0.6 + 0.4 * kick);
       for (let i = 0; i < BEAMS; i++) {
         const mir = i < BEAMS / 2 ? -1 : 1, k = Math.min(i, BEAMS - 1 - i);
         const ph = time * 0.55 + k * 0.7;
@@ -554,17 +555,23 @@ function drawLed(g: CanvasRenderingContext2D, r: number[], page: number) {
   g.restore();
 }
 
-/** A white line-art singer with a mic: head, hair, shoulders. */
+/** A white-lit singer portrait on black (photo 06): filled hair, face and shoulders, dark features, a mic. */
 function singer(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
   g.save();
-  g.translate(x, y); g.scale(s / 100, s / 100); g.lineWidth = 3.2;
-  g.beginPath(); g.ellipse(0, -40, 26, 32, 0, 0, Math.PI * 2); g.stroke();                       // face
-  for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 9, -70); g.quadraticCurveTo(i * 14, -96, i * 18 + 8, -84); g.stroke(); } // hair
-  g.beginPath(); g.moveTo(-14, -44); g.lineTo(-6, -46); g.moveTo(6, -46); g.lineTo(14, -44); g.stroke(); // eyes
-  g.beginPath(); g.moveTo(-18, -22); g.quadraticCurveTo(0, 0, 18, -22); g.stroke();               // beard
-  g.beginPath(); g.moveTo(-60, 70); g.quadraticCurveTo(-55, 10, -20, 0); g.moveTo(60, 70); g.quadraticCurveTo(55, 10, 20, 0); g.stroke(); // shoulders
-  g.beginPath(); g.moveTo(16, -18); g.lineTo(40, 40); g.stroke();                                  // mic
-  g.beginPath(); g.arc(14, -22, 7, 0, Math.PI * 2); g.fill();
+  g.translate(x, y); g.scale(s / 100, s / 100);
+  g.fillStyle = '#e9ecef';
+  g.beginPath(); g.moveTo(-70, 100); g.quadraticCurveTo(-66, 20, -22, 8); g.lineTo(22, 8); g.quadraticCurveTo(66, 20, 70, 100); g.fill(); // shoulders
+  g.fillRect(-12, -10, 24, 24);                                                                   // neck
+  g.beginPath(); g.ellipse(0, -42, 27, 34, 0, 0, Math.PI * 2); g.fill();                          // face
+  g.beginPath(); g.ellipse(-4, -74, 34, 18, -0.2, 0, Math.PI * 2); g.fill();                      // swept hair
+  g.fillStyle = '#050507';
+  g.fillRect(-17, -50, 13, 5); g.fillRect(4, -50, 13, 5);                                         // shades
+  g.beginPath(); g.moveTo(-20, -24); g.quadraticCurveTo(0, -2, 20, -24); g.quadraticCurveTo(0, -12, -20, -24); g.fill(); // beard
+  g.fillRect(-1, 30, 2, 60);                                                                      // shirt placket
+  g.fillStyle = '#e9ecef';
+  g.beginPath(); g.ellipse(30, -18, 12, 20, 0.4, 0, Math.PI * 2); g.fill();                       // hand on the mic
+  g.strokeStyle = '#050507'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(20, -34); g.lineTo(40, 6); g.stroke();                                   // mic
   g.restore();
 }
 
