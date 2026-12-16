@@ -49,7 +49,7 @@ export const EVENTS: EventDef[] = [
     stickers: ['🎉', '🎤', '🎧', '✨', '🔥'],
   },
   {
-    id: 'navratri', name: 'Navratri Garba', icon: '🪔', color: '#e8590c',
+    id: 'navratri', name: 'Tarang', icon: '🪔', color: '#e8590c',
     blurb: 'Garba on the Ground every night. Chaniya choli and kediyu compulsory (almost).',
     dates: [{ from: '2027-10-01', to: '2027-10-09' }],
     window: [20, 25], place: 'ground', crowd: { share: 0.7, radius: 22 },

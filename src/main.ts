@@ -25,6 +25,7 @@ import { Quality } from './systems/quality';
 import { Settings } from './ui/settings';
 import { loading } from './ui/loading';
 import { Weather } from './world/weather';
+import { Ambience } from './audio/ambience';
 
 inject();
 
@@ -174,6 +175,7 @@ if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, collisi
 
 const labels = new Labels($('labels'), world.labels);
 const radio = new Radio($('radio-slot'));
+const ambience = new Ambience({ campus, places: systems.places, shops: systems.shops, input, weather }); // ?audio=1 meter
 const raycaster = new THREE.Raycaster();
 
 // ---------- debug: ?view=<slug|osm id|campus>&angle=front|side|back|oblique|top, ?stats=1 ----------
@@ -305,6 +307,7 @@ renderer.setAnimationLoop(() => {
     $('campus-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
   }
   weather.update(dt, time); // after the sky so rain/fog layer on top of day/night
+  ambience.update(dt, player, skyState, playing);
 
   if (playing) {
     if (input.tapped('KeyC')) setVehicle('cycle');

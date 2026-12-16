@@ -33,7 +33,7 @@ const TEXT = {
     'Ek taali, be taali, tran taali… ghoomo!',
     'Dholi taro dhol baaje… aur tu bhi.',
   ],
-  xpReason: 'Garba night',
+  xpReason: 'Tarang night',
 };
 const JOIN_KEY = 'daiict-verse:garba-joined';
 
