@@ -2,7 +2,7 @@
  * Campus soundscape controller (feature A3, audio-ambience).
  *
  * - Footsteps by surface (pavers, asphalt, grass, parking gravel, wet when it rains), paced by speed.
- * - Cycle bell / scooter horn on `B`, plus a 🔔 button in the ride buttons on phones.
+ * - Cycle bell / scooter horn on `Space`, plus a 🔔 button in the ride buttons on phones.
  * - Birds, koels and peacock calls near the woods and gardens by day; crickets at night.
  * - The electric class bell at each period change of the NPC bell schedule (people.ts), louder near LTs, CEP and Labs.
  * - Canteen chatter near the Cafeteria, NesCafe, OAT and shops, loudest at meal times.
@@ -132,7 +132,7 @@ export class Ambience {
 
   /** Call every frame. `sky` is main.ts's skyState; `playing` is false on the welcome screen. */
   update(dt: number, p: AmbiencePlayer, sky: { daylight: number; hour: number }, playing: boolean) {
-    const ringKey = this.o.input.tapped('KeyB'); // always consume, so a press on the welcome screen doesn't fire later
+    const spaceRingKey = p.vehicle !== 'foot' && this.o.input.tapped('Space');
     if (playing && p.vehicle !== this.shownVehicle) {
       this.shownVehicle = p.vehicle;
       if (this.bellBtn) {
@@ -140,7 +140,7 @@ export class Ambience {
         this.bellBtn.textContent = p.vehicle === 'scooter' ? '📯' : '🔔';
       }
     }
-    if (playing && ringKey) this.ring(p);
+    if (playing && spaceRingKey) this.ring(p);
     this.pos.x = p.x; this.pos.z = p.z;
 
     // Class bell: works off the IST hour even while muted, so the first audible one isn't a stale replay.
@@ -276,14 +276,14 @@ export class Ambience {
     on.addEventListener('change', () => this.setVolume(this.volume, !on.checked));
     vol.addEventListener('input', () => { on.checked = Number(vol.value) > 0; this.setVolume(Number(vol.value) / 100, !on.checked); });
     const keys = card.querySelector('.settings-keys dl');
-    keys?.insertAdjacentHTML('beforeend', '<dt><kbd>B</kbd></dt><dd>Cycle bell / scooter horn</dd>');
+    keys?.insertAdjacentHTML('beforeend', '<dt><kbd>Space</kbd></dt><dd>Jump on foot; cycle bell / scooter horn while riding</dd>');
   }
 
   /** Phones have no B key: a 🔔 button joins the cycle/scooter buttons while riding. */
   private mountBellButton() {
     const rides = document.querySelector('.rides');
     if (!rides) return;
-    const b = this.bellBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'bike', textContent: '🔔', title: 'Ring the bell (B)', hidden: true });
+    const b = this.bellBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'bike', textContent: '🔔', title: 'Ring the bell (Space)', hidden: true });
     b.setAttribute('aria-label', 'Ring the bell');
     b.addEventListener('click', () => {
       void this.start();

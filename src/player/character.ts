@@ -102,6 +102,7 @@ export function makeCharacter(look: Look) {
   let t = 0;           // idle clock
   let lean = 0, bank = 0, prevSpeed = 0;
   let vehicle: Vehicle = 'foot';
+  let jumpTime = -1;
 
   const damp = (cur: number, target: number, rate: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
   const sstep = (a: number, b: number, x: number) => { const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -117,6 +118,7 @@ export function makeCharacter(look: Look) {
     root,
     setVehicle(v: Vehicle) {
       vehicle = v;
+      if (v !== 'foot') jumpTime = -1;
       bike.group.visible = v === 'cycle';
       scooter.group.visible = v === 'scooter';
       helmet.visible = v === 'scooter';
@@ -129,12 +131,17 @@ export function makeCharacter(look: Look) {
       bike.group.rotation.z = scooter.group.rotation.z = 0;
       lean = bank = 0;
     },
+    jump() { if (vehicle === 'foot' && jumpTime < 0) jumpTime = 0; },
     /**
      * @param speed  current ground speed (m/s)
      * @param turnRate heading change (rad/s), for leaning into corners
      */
     animate(dt: number, speed: number, turnRate = 0) {
       t += dt;
+      if (jumpTime >= 0) {
+        jumpTime += dt;
+        if (jumpTime >= 0.52) jumpTime = -1;
+      }
       const accel = dt > 0 ? (speed - prevSpeed) / dt : 0;
       prevSpeed = speed;
 
@@ -170,7 +177,8 @@ export function makeCharacter(look: Look) {
 
         // Vertical bob: lowest as the foot lands, highest passing over it.
         const bob = (Math.abs(s) * -1 + 0.5) * (0.035 + runW * 0.05) * walkW;
-        body.position.y = bob + (1 - walkW) * breathe * 0.006 - runW * 0.04;
+        const jumpHeight = jumpTime < 0 ? 0 : 4.2 * jumpTime * (0.52 - jumpTime);
+        body.position.y = bob + (1 - walkW) * breathe * 0.006 - runW * 0.04 + jumpHeight;
         // Lean into speed and acceleration, bank into turns.
         lean = damp(lean, -(0.03 * walkW + runW * 0.17 + THREE.MathUtils.clamp(accel * 0.012, -0.06, 0.08)), 6, dt);
         bank = damp(bank, THREE.MathUtils.clamp(-turnRate * speed * 0.012, -0.22, 0.22), 6, dt);

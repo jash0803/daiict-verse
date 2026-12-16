@@ -340,6 +340,7 @@ renderer.setAnimationLoop(() => {
     }
     if (input.tapped('KeyC')) setVehicle('cycle');
     if (input.tapped('KeyV')) setVehicle('scooter');
+    if (input.tapped('Space') && player.vehicle === 'foot') character.jump();
     if (input.tapped('KeyR')) radio.toggle();
     if (input.tapped('KeyP')) {
       if (photo.open) photo.hide();

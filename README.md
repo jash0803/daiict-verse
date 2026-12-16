@@ -66,6 +66,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 |---|---|
 | WASD / arrows | Move |
 | Shift | Run (or pedal faster) |
+| Space | Jump on foot; ring cycle bell / scooter horn while riding |
 | Drag / scroll | Look around / zoom |
 | `C` | Get on or off the cycle |
 | `V` | Get on or off the scooter |
