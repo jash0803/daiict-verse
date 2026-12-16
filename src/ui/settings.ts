@@ -4,7 +4,7 @@ import './settings.css';
 /** Every keyboard shortcut in the game (the old bottom help bar lives here now). */
 const KEYS: [string, string][] = [
   ['W A S D / ←↑↓→', 'Move'], ['Shift', 'Run / boost'], ['Drag', 'Look around'], ['Scroll', 'Zoom'],
-  ['C', 'Cycle on / off'], ['V', 'Scooter on / off'], ['E', 'Interact, shop, start race'], ['J', 'Journal & festivals'],
+  ['C', 'Cycle on / off'], ['V', 'Scooter on / off'], ['I', 'Interact, shop, start race'], ['E', 'Events & festivals'],
   ['M', 'Campus map'], ['P', 'Photo mode'], ['R', 'Radio play / pause'], ['Esc', 'Close panels'],
 ];
 

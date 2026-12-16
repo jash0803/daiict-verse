@@ -90,7 +90,7 @@ export class Quests {
     return QUESTS.filter((q) => (!q.freeRoam || this.data.freeRoam) && !this.state(q).done);
   }
 
-  /** Quests to list in the journal. */
+  /** Quests to list (tracker). */
   listed(): { quest: QuestDef; done: boolean; step: number }[] {
     return QUESTS.filter((q) => !q.freeRoam || this.data.freeRoam).map((q) => ({ quest: q, done: this.state(q).done, step: this.state(q).step }));
   }

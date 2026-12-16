@@ -135,4 +135,34 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   .speedo strong { font-size: 18px; }
   .speedo span { display: none; }
 }
+/* ---------- compact HUD for phones (narrow portrait, or short landscape) ----------
+   `body` / `#hud` prefixes out-rank the per-module CSS (map.css, radio.css, eventBanner) that loads after this file.
+   Bottom-right is one tidy column: [📍 dist][🚲][🛵] row → minimap → discovered count. */
+@media (max-width: 560px), (max-height: 500px) {
+  body #minimap-card { width: 136px; bottom: 30px; border-radius: 14px; }
+  body #minimap { height: 110px; } /* keeps the canvas's 1.2 aspect */
+  body .mm-foot { display: none; } /* tapping the card opens the map */
+  body .mm-north { top: 6px; right: 8px; font-size: 11px; }
+  body #discovered { width: auto; bottom: 10px; font-size: 10px; white-space: nowrap; }
+  body .rides { bottom: 152px; gap: 6px; }
+  body .rides .bike { width: 42px; height: 42px; padding: 0; font-size: 18px; display: grid; place-items: center; }
+  body .rides .bike span, body .rides .bike kbd { display: none; }
+  body #waypoint-chip { right: 112px; bottom: 152px; height: 42px; display: flex; align-items: center; padding: 0 12px; }
+  body #waypoint-chip[hidden] { display: none; }
+  .bottom-left { max-width: calc(100vw - 178px); }
+  .place-card { padding: 8px 12px; max-width: 100%; }
+  .place-card strong { font-size: 15px; line-height: 1.2; display: block; }
+}
+@media (max-width: 560px) {
+  /* One-row top bar: just the "D" badge on the left, icon buttons on the right. */
+  body .topbar { top: 12px; left: 12px; right: 12px; }
+  body .wordmark { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  body .wordmark span { display: none; }
+  body .topbar-right { gap: 6px; }
+  body .radio-pill { width: 40px; height: 40px; padding: 0; text-align: center; }
+  body .radio-label, body .radio-pill kbd { display: none; }
+  body .topbar-right .clock { padding: 10px 9px; font-size: 13px; }
+  body .sys-tracker { width: min(210px, calc(100vw - 150px)); }
+  body .sys-prompt { bottom: 132px; }
+}
 .stats { position: fixed; top: 70px; left: 14px; z-index: 20; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.7); color: #9f9; font: 600 12px ui-monospace, monospace; }

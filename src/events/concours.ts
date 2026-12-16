@@ -298,7 +298,7 @@ export function build(ctx: EventContext): EventStage {
     if (!detail.handled) ctx.toast(pick(TEXT.soon), TEXT.icon[here]);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.code !== 'KeyE' || !here || e.repeat) return;
+    if (e.code !== 'KeyI' || !here || e.repeat) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     launch();
@@ -321,7 +321,7 @@ export function build(ctx: EventContext): EventStage {
       if (next !== here) {
         here = next;
         btn.hidden = !here;
-        if (here) btn.innerHTML = `<kbd>E</kbd> ${TEXT.icon[here]} ${TEXT.prompt[here]}`;
+        if (here) btn.innerHTML = `<kbd>I</kbd> ${TEXT.icon[here]} ${TEXT.prompt[here]}`;
       }
     },
     dispose() {

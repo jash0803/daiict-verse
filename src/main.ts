@@ -123,7 +123,10 @@ const gateMid = campus.gate ? campus.gate.points[Math.floor(campus.gate.points.l
 const player = { x: gateMid[0] - 8, z: gateMid[1], heading: Math.PI / 2, speed: 0, riding: false, vehicle: 'foot' as Vehicle, turnRate: 0 };
 /** What the progress systems see: cycling counts as cycling; the scooter is neither walking nor a race mode. */
 const sysPlayer = { x: 0, z: 0, riding: false, scooter: false };
-const cam = { yaw: Math.PI / 2, pitch: 0.32, dist: 9 };
+/** Two-wheelers back up at a walking pace (m/s). */
+const REVERSE_SPEED = 2.5;
+/** `manual`: seconds left before auto-follow resumes after the player drags the view. */
+const cam = { yaw: Math.PI / 2, pitch: 0.32, dist: 9, manual: 0 };
 /** Every entry starts on the road outside the Main Gate, facing in. */
 const spawn = gateSpawn(campus);
 function placeAtSpawn() {
@@ -255,7 +258,7 @@ function setVehicle(v: Vehicle) {
 const SPEEDO_MODE: Record<Vehicle, string> = { foot: '🚶 Walking', cycle: '🚲 Cycle', scooter: '🛵 Scooter' };
 let speedoShown = -1, speedoMode = '';
 function updateSpeedo() {
-  const kmh = Math.round(player.speed * 3.6);
+  const kmh = Math.round(Math.abs(player.speed) * 3.6);
   const mode = player.vehicle === 'foot' && player.speed > MOVE.foot.walk + 0.3 ? '🏃 Running' : player.speed < 0.2 && player.vehicle === 'foot' ? '🧍 Standing' : SPEEDO_MODE[player.vehicle];
   if (kmh !== speedoShown) {
     speedoShown = kmh;
@@ -317,6 +320,7 @@ renderer.setAnimationLoop(() => {
     // While the map is open the world keeps running, but the player stands still.
     if (fullmap.open || photo.open || systems.blocking) look.x = look.y = look.zoom = 0;
     cam.yaw -= look.x * 0.005;
+    cam.manual = look.x || look.y ? 1.2 : Math.max(0, cam.manual - dt);
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + look.y * 0.004, 0.05, 1.2);
     cam.dist = THREE.MathUtils.clamp(cam.dist + look.zoom * 1.2, 3.5, 30);
 
@@ -339,6 +343,10 @@ renderer.setAnimationLoop(() => {
         // People pivot quickly, but a hard reversal at a run costs momentum.
         player.heading += diff * Math.min(1, dt * m.turn);
         target = maxSpeed * throttle * (Math.abs(diff) > 2 && player.speed > 4 ? 0.4 : 1);
+      } else if (ay < 0 && Math.abs(diff) > 1.9) {
+        // Back/S pressed on a two-wheeler: brake, then roll backwards slowly. A/D swing the rear left/right.
+        target = -REVERSE_SPEED * Math.min(1, -ay + 0.3);
+        if (player.speed < 0) player.heading += ax * m.turn * 0.6 * Math.min(1, -player.speed / 1.5) * dt;
       } else {
         // Two-wheelers steer with a limited turn rate (tighter when slow) and brake for U-turns.
         const rate = m.turn * (0.55 + 0.45 / (1 + player.speed * 0.08));
@@ -347,8 +355,15 @@ renderer.setAnimationLoop(() => {
       }
     }
     // Accelerate toward the target; brake harder than you speed up; vehicles coast when you let go.
-    const rate = throttle === 0 ? m.coast : target > player.speed ? m.accel * (onFoot ? 1 : 1 - 0.5 * player.speed / m.sprint) : m.brake;
+    const reversing = target < 0 && player.speed <= 0;
+    const rate = throttle === 0 ? m.coast : reversing ? m.accel : target > player.speed ? m.accel * (onFoot ? 1 : 1 - 0.5 * player.speed / m.sprint) : m.brake;
     player.speed = target > player.speed ? Math.min(target, player.speed + rate * dt) : Math.max(target, player.speed - rate * dt);
+    // Auto-follow: while moving, swing the camera round behind the player (so going left/right turns the view too).
+    // Skipped right after a manual drag, and when walking back toward the camera so it doesn't flip around.
+    if (cam.manual === 0 && Math.abs(player.speed) > 0.5) {
+      const behind = Math.atan2(Math.sin(player.heading - cam.yaw), Math.cos(player.heading - cam.yaw));
+      if (Math.abs(behind) < 2.4) cam.yaw += behind * Math.min(1, dt * 1.6 * Math.min(1, Math.abs(player.speed) / 4));
+    }
     player.turnRate = THREE.MathUtils.lerp(player.turnRate, Math.atan2(Math.sin(player.heading - prevHeading), Math.cos(player.heading - prevHeading)) / Math.max(dt, 1e-4), Math.min(1, dt * 10));
 
     // Sub-step so fast scooters can't tunnel through thin walls.
@@ -360,7 +375,7 @@ renderer.setAnimationLoop(() => {
     }
     // Hitting something scrubs speed: you keep only what actually got you forward.
     const moved = Math.hypot(px - player.x, pz - player.z);
-    if (travel > 0.001 && moved < travel * 0.6) player.speed *= Math.max(0.2, moved / travel);
+    if (Math.abs(travel) > 0.001 && moved < Math.abs(travel) * 0.6) player.speed *= Math.max(0.2, moved / Math.abs(travel));
     player.x = px; player.z = pz;
   } else {
     // Welcome screen: slow orbit around the campus centre.

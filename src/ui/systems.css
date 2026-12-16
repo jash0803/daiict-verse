@@ -1,5 +1,5 @@
-/* Phase 5 systems HUD: status chip, quest tracker, toasts, prompt, race timer, shop + journal. Imported by systemsHud.ts. */
-.sys-status, .sys-tracker, .sys-prompt, .sys-race, .sys-journal-btn, .sys-perk, .sys-toast {
+/* Phase 5 systems HUD: status chip, quest tracker, toasts, prompt, race timer, shop + events. Imported by systemsHud.ts. */
+.sys-status, .sys-tracker, .sys-prompt, .sys-race, .sys-events-btn, .sys-perk, .sys-toast {
   background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; color: var(--ink);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
 }
@@ -15,9 +15,9 @@
 .sys-tracker strong { font: 600 14px/1.3 'DM Sans', sans-serif; display: block; }
 .sys-tracker em { display: block; margin-top: 4px; font-size: 12px; font-style: normal; opacity: 0.7; }
 
-.sys-journal-btn { position: absolute; top: 70px; left: 244px; border: 0; padding: 9px 12px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
-.sys-journal-btn:hover { background: var(--brick); color: #fff; }
-.sys-journal-btn kbd, .sys-prompt kbd, .sys-x kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.sys-events-btn { position: absolute; top: 70px; left: 244px; border: 0; padding: 9px 12px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
+.sys-events-btn:hover { background: var(--brick); color: #fff; }
+.sys-events-btn kbd, .sys-prompt kbd, .sys-x kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
 
 .sys-toasts { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
 .sys-toast { padding: 8px 14px; font: 600 13px 'DM Sans', sans-serif; display: flex; gap: 8px; align-items: center; animation: sys-in 0.25s ease-out; transition: opacity 0.5s, transform 0.5s; }
@@ -64,6 +64,7 @@
 .sys-quests .pill { display: inline-block; font-size: 9px; letter-spacing: 0.12em; background: #f0b84a; color: var(--ink); border-radius: 99px; padding: 1px 6px; vertical-align: middle; opacity: 1; }
 .sys-ach li { opacity: 0.5; }
 .sys-ach li.on { opacity: 1; }
+.sys-fests .ico { font-size: 22px; width: 30px; text-align: center; flex: none; }
 .sys-ach .ico { font-size: 22px; width: 30px; text-align: center; }
 .sys-tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
 .sys-tabs button { border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(43, 33, 27, 0.08); color: var(--ink); font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
@@ -89,8 +90,8 @@
 @media (max-width: 720px), (pointer: coarse) {
   .sys-status { top: 64px; width: 190px; }
   .sys-tracker { top: 130px; width: 210px; }
-  .sys-journal-btn { top: 64px; left: 212px; }
-  .sys-journal-btn span, .sys-journal-btn kbd, .sys-prompt kbd { display: none; }
+  .sys-events-btn { top: 64px; left: 212px; }
+  .sys-events-btn span, .sys-events-btn kbd, .sys-prompt kbd { display: none; }
   .sys-toasts { top: 190px; }
   .sys-prompt { left: 14px; transform: none; bottom: 124px; } /* above the speedometer + place card */
   .sys-board .cols { grid-template-columns: 1fr; }

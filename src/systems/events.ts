@@ -1,5 +1,5 @@
 /**
- * Events engine (D1). The player picks which festival is live from the Journal's 🎉 Festivals tab (saved in
+ * Events engine (D1). The player picks which festival is live from the 🎉 Events panel (saved in
  * localStorage; dates no longer start anything, owner's call 2026-12-16). While one is live it:
  *  - shows the HUD banner ("🎉 Synapse live at OAT"); tapping it sets a waypoint,
  *  - marks the event on the minimap (and a light beacon in the world),
@@ -115,7 +115,7 @@ export class Events {
   private wasNear = false;
   private minimap = document.getElementById('minimap') as HTMLCanvasElement | null;
   private listeners: ((e: EventDef | null) => void)[] = [];
-  /** The festival the player picked in the Journal (null: none). */
+  /** The festival the player picked in the Events panel (null: none). */
   private chosen: string | null = localStorage.getItem(CHOSEN_KEY);
 
   constructor(private o: EventsOptions) {
@@ -190,7 +190,7 @@ export class Events {
     if (live?.id !== this.active?.id) this.start(live ? this.withExtra(live) : null);
   }
 
-  /** Start a festival (or stop with null). Called from the Journal; remembered across visits. */
+  /** Start a festival (or stop with null). Called from the Events panel; remembered across visits. */
   choose(id: string | null) {
     this.chosen = id;
     if (id) localStorage.setItem(CHOSEN_KEY, id); else localStorage.removeItem(CHOSEN_KEY);

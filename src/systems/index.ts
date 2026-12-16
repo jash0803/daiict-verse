@@ -3,8 +3,8 @@ import type { Campus } from '../world/types';
 import type { Collision } from '../world/collision';
 import type { Input } from '../player/input';
 import type { Waypoint } from '../ui/waypoint';
-import { SystemsHud, type JournalData } from '../ui/systemsHud';
-import { ACHIEVEMENT_TEXT, GUARD_ID_LINES, LEVELS, PROMPTS, RACE_LINES, RACE_TEXT, TOASTS, WINGS, type WingId } from '../content/quests';
+import { SystemsHud } from '../ui/systemsHud';
+import { GUARD_ID_LINES, LEVELS, PROMPTS, RACE_LINES, RACE_TEXT, TOASTS, type WingId } from '../content/quests';
 import { pick } from '../content/lines';
 import { Bus, type RaceMode } from './bus';
 import { load, reset, save, type SaveData } from './save';
@@ -80,9 +80,9 @@ export class Systems {
     this.quests = new Quests(this.data, this.bus, this.career, this.places, toast);
     this.races = new Races(this.data, this.bus, this.places, o.name, toast);
     this.achievements = new Achievements(this.data, this.bus, this.career, this.races, (t, icon) => this.ui.toast(t, icon, 'gold'));
-    this.ui.setJournalSource(() => this.journal(), (id) => { this.quests.track(id); this.wpKey = ''; });
     this.events = new Events({ scene: o.scene, places: this.places, career: this.career, bus: this.bus, hud: o.hud, waypoint: o.waypoint, toast });
-    this.ui.setFestHandler((id) => this.events.choose(id)); // Journal 🎉 tab picks the festival
+    this.ui.setFestHandler((id) => this.events.choose(id)); // Events panel picks the festival
+    this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })));
 
     this.bus.on('xp', ({ amount }) => this.ui.toast(`+${amount} XP`, '✨', 'xp'));
     this.bus.on('money', ({ amount, reason }) => { if (amount > 0) this.ui.toast(`+₹${amount} · ${reason}`, '💰', 'money'); });
@@ -122,7 +122,7 @@ export class Systems {
     this.markers.hideAll();
   }
 
-  /** While true, the player can't move or look (shop/journal open, race countdown). */
+  /** While true, the player can't move or look (shop/events open, race countdown). */
   get blocking() { return this.ui.modalOpen || this.races.holding; }
 
   /** Speed multiplier from chai/coffee/juice perks. */
@@ -173,9 +173,9 @@ export class Systems {
       if (shop) { label = PROMPTS.shop(shop.name); act = () => this.openShop(shop); }
     }
     this.ui.setPrompt(label, act);
-    if (act && !this.ui.modalOpen && this.o.input.tapped('KeyE')) act();
-    else this.o.input.tapped('KeyE');
-    if (this.o.input.tapped('KeyJ')) this.ui.toggleJournal();
+    if (act && !this.ui.modalOpen && this.o.input.tapped('KeyI')) act();
+    else this.o.input.tapped('KeyI');
+    if (this.o.input.tapped('KeyE')) this.ui.toggleEvents();
 
     this.updateGuidance(dt, x, z);
     this.events.update(dt, x, z, hour);
@@ -267,29 +267,6 @@ export class Systems {
 
     const left = this.perk ? this.perk.until - this.time : 0;
     this.ui.setPerk(left > 0 ? `⚡ ${this.perk!.label} · ${Math.ceil(left)}s` : null);
-  }
-
-  private journal(): JournalData {
-    const tracked = this.quests.tracked()?.quest.id;
-    const wing = WINGS.find((w) => w.id === this.data.wing)?.name;
-    return {
-      summary: `${this.career.levelName}${wing ? ` · ${wing}` : ''} · ₹${this.career.rupees}`,
-      quests: this.quests.listed().map(({ quest, done, step }) => ({
-        id: quest.id, title: quest.text.title, blurb: quest.text.blurb, step: this.quests.stepText(quest, step), done,
-        daily: !!quest.daily, tracked: quest.id === tracked,
-      })),
-      achievements: this.achievements.defs.map((a) => ({ ...ACHIEVEMENT_TEXT[a.id], unlocked: this.achievements.unlocked(a.id) })),
-      races: this.data.freeRoam ? this.races.defs.map((d) => ({
-        id: d.id, name: RACE_TEXT[d.id].name, blurb: RACE_TEXT[d.id].blurb,
-        par: { walk: fmtPar(this.races.par(d, 'walk')), cycle: fmtPar(this.races.par(d, 'cycle')) },
-        boards: {
-          walk: this.races.board(d, 'walk').map((e) => ({ name: e.name, time: fmt(e.ms), you: e.you })),
-          cycle: this.races.board(d, 'cycle').map((e) => ({ name: e.name, time: fmt(e.ms), you: e.you })),
-        },
-      })) : [],
-      tally: this.races.tally(),
-      fests: this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })),
-    };
   }
 }
 

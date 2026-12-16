@@ -314,7 +314,7 @@ export function build(ctx: EventContext): EventStage {
   const hudPrompt = document.querySelector<HTMLElement>('.sys-prompt');
   const btn = document.createElement('button');
   btn.className = 'sys-prompt';
-  btn.innerHTML = `<kbd>E</kbd> 💃 ${TEXT.prompt}`;
+  btn.innerHTML = `<kbd>I</kbd> 💃 ${TEXT.prompt}`;
   btn.hidden = true;
   (hudPrompt?.parentElement ?? document.getElementById('hud') ?? document.body).appendChild(btn);
   const join = () => {
@@ -330,7 +330,7 @@ export function build(ctx: EventContext): EventStage {
   };
   btn.addEventListener('click', join);
   const onKey = (e: KeyboardEvent) => {
-    if (e.code !== 'KeyE' || btn.hidden || e.repeat) return;
+    if (e.code !== 'KeyI' || btn.hidden || e.repeat) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     join();
   };
