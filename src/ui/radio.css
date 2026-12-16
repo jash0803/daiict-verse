@@ -17,7 +17,7 @@
 .radio-screen iframe { width: 1px; height: 1px; border: 0; }
 
 .radio-panel {
-  position: absolute; right: 0; top: calc(100% + 8px); width: 280px; padding: 12px; display: grid; gap: 10px;
+  position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: 280px; padding: 12px; display: grid; gap: 10px;
   background: var(--glass); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
 }
 .radio-stations { display: grid; gap: 6px; }
@@ -44,5 +44,9 @@
   .topbar-right .clock { white-space: nowrap; padding: 10px; }
   .radio-pill kbd { display: none; }
   .radio-pill { max-width: 120px; padding: 10px; }
-  .radio-panel { width: min(280px, calc(100vw - 28px)); }
+  .radio-panel {
+    position: fixed; top: 64px; right: 12px; width: min(320px, calc(100vw - 24px));
+    max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto;
+    box-sizing: border-box;
+  }
 }

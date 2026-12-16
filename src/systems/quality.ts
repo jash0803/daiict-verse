@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Graphics quality presets for phones first.
- * - Low: 1× pixels, no shadows, half the students, half the trees.
+ * - Low: 1× pixels, no shadows, half the trees.
  * - Medium: up to 1.5× pixels, 1024 shadow map, everything else full.
  * - High: up to 2× pixels, 2048 shadow map (the original look).
  * "Auto" guesses a tier from the device, then steps down if the measured FPS
@@ -14,7 +14,7 @@ export type Mode = Tier | 'auto';
 
 export interface Preset { label: string; pixelRatio: number; shadows: boolean; shadowSize: number; studentShare: number; treeShare: number; animalShare: number }
 export const PRESETS: Record<Tier, Preset> = {
-  low: { label: 'Low', pixelRatio: 1, shadows: false, shadowSize: 512, studentShare: 0.5, treeShare: 0.5, animalShare: 0.5 },
+  low: { label: 'Low', pixelRatio: 1, shadows: false, shadowSize: 512, studentShare: 1, treeShare: 0.5, animalShare: 1 },
   med: { label: 'Medium', pixelRatio: 1.5, shadows: true, shadowSize: 1024, studentShare: 1, treeShare: 1, animalShare: 1 },
   high: { label: 'High', pixelRatio: 2, shadows: true, shadowSize: 2048, studentShare: 1, treeShare: 1, animalShare: 1 },
 };
@@ -29,12 +29,12 @@ interface Roster { people?: { role: string; i: number }[]; parts?: Record<string
 export interface QualityOptions {
   renderer: THREE.WebGLRenderer;
   sun: THREE.DirectionalLight;
-  /** The People instance (students get thinned on Low). */
+  /** The People instance (roster is preserved at every quality tier). */
   people: object;
   /** world.group: the tree InstancedMeshes are found inside it by instance count. */
   world: THREE.Object3D;
   treeCount: number;
-  /** Campus animals: thinned on Low. */
+  /** Campus animals (population is preserved at every quality tier). */
   animals?: { setShare(share: number): void };
 }
 

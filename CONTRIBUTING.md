@@ -152,7 +152,7 @@ npm run fetch-osm -- --refresh  # download fresh data from OSM
 
 **Game loop (`src/main.ts`).** It handles input → camera-relative movement (sub-stepped so the scooter can't tunnel through walls) → collision → character animation → third-person camera (raycast against `cameraBlockers` so it doesn't clip into walls) → HUD → render. The day/night update runs every 30 seconds from IST time, and `weather.ts` layers rain, fog and storm on top of that sky each frame.
 
-**Quality presets (`src/systems/quality.ts`).** Low, Medium and High set the pixel-ratio cap, shadows and shadow-map size, and the share of students, trees and animals that get built. Auto guesses a tier from the device and steps down if measured FPS stays low. The choice is saved per device in `localStorage`. If your feature adds many instances, respect the tier's share.
+**Quality presets (`src/systems/quality.ts`).** Low, Medium and High set the pixel-ratio cap, shadows and shadow-map size, and the share of trees that get built. NPC and animal populations stay full at every tier. Auto guesses a tier from the device and steps down if measured FPS stays low. The choice is saved per device in `localStorage`. If your feature adds many instances, respect the tier's share.
 
 **Festivals (`src/systems/events.ts`).** The player picks a fest in the Journal's 🎉 tab. While it's live, the engine shows the banner, marks the map, pulls part of the crowd there through `People.setCrowd`, and lazy-loads `src/events/<id>.ts` if one exists (otherwise it puts up bunting). Event definitions, dates and lines are in `src/content/events.ts`.
 

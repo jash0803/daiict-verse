@@ -332,11 +332,6 @@ export class People {
       [p.x, p.z] = this.graph.pos(n);
     } else if (p.mode === 'inside' && p.dest) [p.x, p.z] = p.dest.door; // step out of the building
     this.go(p, dest);
-    if (spawning && p.route.length > 2) {
-      // Mid-journey already, so crowds are converging on places from the first frame.
-      p.wp = Math.floor(p.route.length * (0.4 + this.rand() * 0.55));
-      [p.x, p.z] = p.route[Math.max(0, p.wp - 1)];
-    }
   }
 
   private go(p: Person, dest: Place) {
