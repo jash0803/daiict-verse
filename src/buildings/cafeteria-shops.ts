@@ -6,7 +6,7 @@
  * by the south perimeter wall, south of the hostels. (w1374932457, the 4th "4 m shop" in the brief, is the hut at the
  * Main Gate and is already claimed and built by main-gate.ts, so it is left alone here.)
  *
- * What the photos show (refs/cafeteria-shops/web): the Cafeteria's food counters open onto a gravel courtyard on its
+ * What the photos show (refs/buildings/cafeteria-shops/web): the Cafeteria's food counters open onto a gravel courtyard on its
  * north side, between the building and the OAT. The courtyard is roofed by a big green translucent sheet canopy on steel
  * columns and trusses, and filled with timber picnic tables with attached benches and maroon frames. The counters have a
  * dark blue-grey fascia over them; there's an external steel stair up to the first floor. Trees (with bougainvillea)

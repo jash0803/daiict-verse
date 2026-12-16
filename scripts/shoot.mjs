@@ -1,6 +1,6 @@
 // Render reference screenshots of one item (or any OSM building/area id, or "campus").
 // Usage: npm run shoot -- <slug|osmId|campus> [--hour=11] [--angles=front,side,oblique,top] [--out=dir]
-// Writes refs/<target>/render/<angle>.png and prints triangles / draw calls.
+// Writes refs/buildings/<target>/render/<angle>.png and prints triangles / draw calls.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ if (!target) {
 }
 const hour = opt('hour', '11');
 const angles = opt('angles', 'front,side,oblique,top').split(',');
-const out = path.resolve(ROOT, opt('out', `refs/${target}/render`));
+const out = path.resolve(ROOT, opt('out', `refs/buildings/${target}/render`));
 
 const CHROME_PATHS = [
   process.env.CHROME_PATH,

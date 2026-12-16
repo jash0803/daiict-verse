@@ -12,6 +12,8 @@ export const MOVE: Record<Vehicle, { walk: number; sprint: number; accel: number
 
 // Rig dimensions (metres).
 const HIP_Y = 0.9, THIGH = 0.45, SHIN = 0.42, UPPER_ARM = 0.3, FOREARM = 0.28;
+/** Your own cycle's paint (the one C conjures away from any stand). */
+const BIKE_COLOR = '#b23a2e';
 const CYCLE_SEAT = 0.98, SCOOTER_SEAT = 0.86;
 
 /**
@@ -131,6 +133,8 @@ export function makeCharacter(look: Look) {
       bike.group.rotation.z = scooter.group.rotation.z = 0;
       lean = bank = 0;
     },
+    /** Frame colour of the bicycle (a borrowed stand cycle keeps its own paint). */
+    setBikeColor(c = BIKE_COLOR) { bike.frame.color.set(c); },
     jump() { if (vehicle === 'foot' && jumpTime < 0) jumpTime = 0; },
     /**
      * @param speed  current ground speed (m/s)
@@ -262,7 +266,7 @@ function makeWheel(r: number, tube: number, black: THREE.Material, hub: THREE.Ma
 
 function makeBicycle() {
   const g = new THREE.Group();
-  const frame = new THREE.MeshLambertMaterial({ color: '#b23a2e' });
+  const frame = new THREE.MeshLambertMaterial({ color: BIKE_COLOR });
   const black = new THREE.MeshLambertMaterial({ color: '#1d1d1d' });
   const steel = new THREE.MeshLambertMaterial({ color: '#9aa0a6' });
   const R = 0.34;
@@ -298,6 +302,7 @@ function makeBicycle() {
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
   return {
     group: g,
+    frame,
     spin(speed: number, dt: number, turnRate: number) {
       rear.rotation.x -= (speed / R) * dt;
       front.rotation.x -= (speed / R) * dt;

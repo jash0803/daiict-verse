@@ -51,7 +51,7 @@ export interface AnimalsOptions {
   trees?: TreeSpot[];
 }
 
-const COUNTS = { dog: 8, peacock: 8, squirrel: 12, flocks: 3, perFlock: 6 };
+const COUNTS = { dog: 12, peacock: 24, squirrel: 18, flocks: 5, perFlock: 7 };
 const FLEE_RADIUS: Record<Species, number> = { dog: 0, peacock: 8, squirrel: 6, pigeon: 7 };
 const WALK: Record<Species, number> = { dog: 1.3, peacock: 0.6, squirrel: 1.6, pigeon: 0.5 };
 const RUN: Record<Species, number> = { dog: 6.5, peacock: 4, squirrel: 5.5, pigeon: 1.5 };

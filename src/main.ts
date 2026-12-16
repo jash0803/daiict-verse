@@ -26,6 +26,10 @@ import { Settings } from './ui/settings';
 import { loading } from './ui/loading';
 import { Weather } from './world/weather';
 import { Ambience } from './audio/ambience';
+import { Mess } from './systems/mess';
+import { InfoCard } from './ui/infoCard';
+import { StandCycles, CYCLE_TEXT } from './world/standCycles';
+import { PARKED_CYCLE_COLOR } from './buildings/props';
 
 inject();
 
@@ -57,6 +61,7 @@ await loading.stage('campus');
 const world = buildCampus(campus);
 scene.add(world.group);
 const collision = new Collision(world.solids, campus.boundary, campus.gate?.points);
+const stands = new StandCycles(world.items.props);
 await loading.stage('people');
 const animals = new Animals({ campus, collision, labels: world.labels, trees: world.trees });
 scene.add(animals.mesh);
@@ -100,6 +105,14 @@ const skyState = { daylight: 1, hour: 12 };
 function istHour(): number {
   return currentHour();
 }
+const clockEl = $('campus-clock');
+/** HH:MM:SS campus clock (IST). */
+function setClock(hour: number) {
+  const t = Math.floor(hour * 3600) % 86400;
+  const p = (n: number) => String(n).padStart(2, '0');
+  const text = `${p(Math.floor(t / 3600))}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}`;
+  if (clockEl.textContent !== text) clockEl.textContent = text;
+}
 function updateSky(hour: number) {
   // Sun up ~06:30–18:30 in Gandhinagar. At night the same light becomes a high, cool moon
   // so the campus stays readable and nothing casts long dusk-angle shadows.
@@ -126,8 +139,7 @@ function updateSky(hour: number) {
   world.items.props.setNight(1 - daylight);
   skyState.daylight = daylight;
   skyState.hour = hour;
-  const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
-  $('campus-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
+  setClock(hour);
   return { daylight };
 }
 const settings = new Settings(quality, () => canvas.focus(), {
@@ -193,9 +205,12 @@ function openMap() {
 }
 $('minimap-card').addEventListener('click', openMap);
 
-if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, collision, renderer, animals, people, waypoint, fullmap, systems } });
+if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, collision, renderer, animals, people, waypoint, fullmap, systems, stands } });
 
 const labels = new Labels($('labels'), world.labels);
+const mess = new Mess($('labels'), camera, systems.places); // ?mess=lunch|sat:dinner|old
+const guide = new InfoCard({ campus, camera, canvas, hud: $('hud'), places: systems.places, shops: systems.shops, waypoint, career: systems.career, input, toast: (t, i) => systems.ui.toast(t, i) }); // ?guide=<place>|tour
+systems.ui.infoSlot.append($('tour-chip'), $('waypoint-chip')); // one compact card under the status chip
 const radio = new Radio($('radio-slot'));
 const ambience = new Ambience({ campus, places: systems.places, shops: systems.shops, input, weather }); // ?audio=1 meter
 const raycaster = new THREE.Raycaster();
@@ -237,6 +252,7 @@ document.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => {
     scene.remove(character.root);
     character = makeCharacter(savedLook);
     character.setVehicle(player.vehicle);
+    if (stands.riding) character.setBikeColor(PARKED_CYCLE_COLOR);
     scene.add(character.root);
   });
 });
@@ -253,7 +269,6 @@ $('entry-form').addEventListener('submit', (e) => {
   e.preventDefault();
   localStorage.setItem('daiict-verse:name', nameInput.value.trim());
   localStorage.setItem(LOOK_KEY, JSON.stringify(savedLook));
-  $('player-name').textContent = nameInput.value.trim() || 'Fresher';
   welcome.hidden = true;
   hud.hidden = false;
   systems.setWing((localStorage.getItem('daiict-verse:wing') || null) as WingId | null);
@@ -262,13 +277,26 @@ $('entry-form').addEventListener('submit', (e) => {
   playing = true;
   canvas.focus();
 });
-$('home').addEventListener('click', () => { playing = false; photo.hide(); systems.stop(); speech.clear(); fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
 $('bike-btn').addEventListener('click', () => setVehicle('cycle'));
 $('scooter-btn').addEventListener('click', () => setVehicle('scooter'));
 /** Hop on `v`, or off it if already riding it. */
 function setVehicle(v: Vehicle) {
   const next: Vehicle = v === 'foot' || player.vehicle === v ? 'foot' : v;
   if (next === player.vehicle) return;
+  // A cycle taken from a stand gets parked again (back in a nearby rack slot, or right here).
+  if (player.vehicle === 'cycle' && stands.riding) {
+    const off = stands.drop(player.x, player.z, player.heading);
+    [player.x, player.z] = collision.resolve(off.x, off.z, MOVE.foot.radius, true);
+    player.speed = 0;
+  }
+  // Hopping on next to a parked cycle takes that cycle instead of conjuring one.
+  const parked = next === 'cycle' ? stands.nearest(player.x, player.z) : null;
+  if (parked !== null) {
+    const c = stands.take(parked);
+    player.x = c.x; player.z = c.z; player.heading = c.heading;
+    player.speed = player.turnRate = 0;
+  }
+  character.setBikeColor(stands.riding ? PARKED_CYCLE_COLOR : undefined);
   player.vehicle = next;
   player.riding = next !== 'foot';
   // Mounting/dismounting isn't instant: carry a little momentum, never a vehicle's speed on foot.
@@ -324,11 +352,9 @@ renderer.setAnimationLoop(() => {
 
   if ((skyTimer -= dt) <= 0) {
     skyTimer = 30;
-    const h = istHour();
-    updateSky(h);
-    const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-    $('campus-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
+    updateSky(istHour());
   }
+  setClock(istHour());
   weather.update(dt, time); // after the sky so rain/fog layer on top of day/night
   ambience.update(dt, player, skyState, playing);
 
@@ -452,6 +478,7 @@ renderer.setAnimationLoop(() => {
     camera.position.lerp(desired, Math.min(1, dt * 12));
   } else camera.position.copy(desired);
   camera.lookAt(focus);
+  systems.minigames.frame(camera, dt); // a minigame may take the camera over
 
   // Shadow camera follows the player.
   sun.target.position.set(player.x, 0, player.z);
@@ -463,13 +490,20 @@ renderer.setAnimationLoop(() => {
     if (fullmap.open) fullmap.draw(player, waypoint.pos);
     else minimap.draw(player.x, player.z, player.heading, waypoint.pos);
     minimap.updateDiscovered(dt, player.x, player.z);
+    // I near a stand: take the cycle on foot; ride up to an empty slot to park it.
+    const parkedNear = player.vehicle === 'foot' && stands.nearest(player.x, player.z) !== null;
+    const canPark = player.vehicle === 'cycle' && stands.canPark(player.x, player.z, player.speed);
+    systems.sidePrompt = parkedNear ? { label: CYCLE_TEXT.take, act: () => setVehicle('cycle') }
+      : canPark ? { label: CYCLE_TEXT.park, act: () => setVehicle('foot') } : null;
     Object.assign(sysPlayer, { x: player.x, z: player.z, riding: player.vehicle === 'cycle', scooter: player.vehicle === 'scooter' });
     systems.update(dt, sysPlayer, skyState.hour);
     waypoint.update(player.x, player.z);
     updateSpeedo();
     labels.update(camera, player.x, player.z);
     speech.update(dt, camera);
-  } else labels.hide();
+    mess.update(dt, skyState.hour, player.x, player.z);
+    if (!fullmap.open && !photo.open) guide.update(dt, player.x, player.z);
+  } else { labels.hide(); mess.hide(); }
 
   renderer.render(scene, camera);
   if (statsEl) {

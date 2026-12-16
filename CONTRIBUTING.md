@@ -237,6 +237,7 @@ NPC lines, quest text, and signs are a big part of what makes this feel like DA-
 - NPC chatter goes in `src/content/lines.ts`, grouped by speaker or mood. Quest, shop and achievement text goes in `src/content/quests.ts`.
 - Festival names, dates and crowd chatter go in `src/content/events.ts`. Loading-screen tips go in `src/content/tips.ts`, and any controls they mention must match the real key bindings.
 - Real-campus details that change (the events calendar, for example) are updated by hand in these files. A PR with the right dates is very welcome.
+- **Mess menu:** edit `src/content/mess.ts`. Change the dishes for each day and meal, set `updated:` to today's date (YYYY-MM-DD), and fix the meal timings in `MEAL_HOURS` if they're wrong. After 14 days without an update, the game shows "menu may be old". Preview it with `?mess=lunch`, `?mess=sat:dinner` or `?mess=old`.
 
 Not a coder? Open an issue with the **Content idea** template and paste your lines. Someone will wire them in.
 

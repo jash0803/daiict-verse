@@ -1,6 +1,6 @@
 /**
  * Grounds & sports (item #14): the big oval Ground, the two outdoor basketball courts and the volleyball courts,
- * all in the south-west corner of campus, with SAC1 just south of the Ground and SAC2 to its east. See refs/grounds-sports/NOTES.md.
+ * all in the south-west corner of campus, with SAC1 just south of the Ground and SAC2 to its east. See refs/buildings/grounds-sports/NOTES.md.
  *
  * OSM: Ground w339734739 (≈14,000 m² oval, ≈135 m across), basketball w396824081 / w396824082 (two ≈19 × 33 m
  * slabs, staggered), volleyball w1416039825 (≈20 × 34 m murram patch west of SAC1, with a notch towards SAC1).

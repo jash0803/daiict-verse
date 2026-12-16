@@ -15,6 +15,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class SystemsHud {
   private status: HTMLDivElement;
   private tracker: HTMLDivElement;
+  /** Compact card under the status chip; main.ts moves the tour and waypoint chips in here. */
+  readonly infoSlot: HTMLDivElement;
   private toasts: HTMLDivElement;
   private prompt: HTMLButtonElement;
   private race: HTMLDivElement;
@@ -25,6 +27,7 @@ export class SystemsHud {
   private onAct: (() => void) | null = null;
   private eventsData: (() => EventsData) | null = null;
   private onFest: ((id: string | null) => void) | null = null;
+  private onTracker: (() => void) | null = null;
   private last = new Map<HTMLElement, string>();
 
   constructor(host: HTMLElement, private onClose: () => void) {
@@ -34,9 +37,15 @@ export class SystemsHud {
       parent.appendChild(e);
       return e;
     };
-    this.status = el('div', 'sys-status');
-    this.tracker = el('div', 'sys-tracker');
+    // Top-left column: status card, then one compact card holding the quest + tour + waypoint lines.
+    const stack = el('div', 'hud-stack');
+    this.status = el('div', 'sys-status', stack);
+    this.infoSlot = el('div', 'hud-info', stack);
+    this.tracker = el('div', 'sys-tracker', this.infoSlot);
     this.tracker.hidden = true;
+    this.tracker.setAttribute('role', 'button');
+    this.tracker.title = 'Tap to switch quest';
+    this.tracker.addEventListener('click', () => this.onTracker?.());
     this.toasts = el('div', 'sys-toasts');
     this.toasts.setAttribute('aria-live', 'polite');
     this.prompt = el<HTMLButtonElement>('button', 'sys-prompt');
@@ -49,7 +58,7 @@ export class SystemsHud {
     this.perk = el('div', 'sys-perk');
     this.perk.hidden = true;
     const eventsBtn = el<HTMLButtonElement>('button', 'sys-events-btn');
-    eventsBtn.innerHTML = '🎉 <span>Events</span> <kbd>E</kbd>';
+    eventsBtn.innerHTML = '<span class="ico">🎉</span> <span>Events</span> <kbd>E</kbd>';
     eventsBtn.addEventListener('click', () => this.toggleEvents());
     this.shop = el('div', 'sys-modal sys-shop', document.body);
     this.shop.hidden = true;
@@ -79,10 +88,14 @@ export class SystemsHud {
       <span class="sys-xp">${esc(xpText)}</span>`);
   }
 
-  setTracker(t: { title: string; step: string; extra?: string } | null) {
+  setTracker(t: { title: string; step: string; extra?: string; of?: string } | null) {
     this.tracker.hidden = !t;
-    if (t) this.setHtml(this.tracker, `<small>QUEST · ${esc(t.title.toUpperCase())}</small><strong>${esc(t.step)}</strong>${t.extra ? `<em>${esc(t.extra)}</em>` : ''}`);
+    if (t) this.setHtml(this.tracker, `<small>QUEST${t.of ? ` ${esc(t.of)}` : ''} · ${esc(t.title.toUpperCase())}${t.of ? '<b>⇄</b>' : ''}</small><strong>${esc(t.step)}</strong>${t.extra ? `<em>${esc(t.extra)}</em>` : ''}`);
+    this.tracker.classList.toggle('multi', !!t?.of);
   }
+
+  /** Tapping the tracker (switches which quest is tracked). */
+  setTrackerHandler(fn: () => void) { this.onTracker = fn; }
 
   toast(text: string, icon = '', kind: 'info' | 'gold' | 'xp' | 'money' = 'info') {
     const t = document.createElement('div');

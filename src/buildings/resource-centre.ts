@@ -4,7 +4,7 @@
  * The OSM outline is a dumbbell: a west block (≈22 × 22 m) and an east block (≈19 × 19 m) joined by an
  * 11 × 7.5 m link. Footway 1416058040 (from the Lotus Pond) ends at the link's south face and 1416058039 runs
  * straight through it, so the link is an open ground-floor **passage** under a glazed first-floor bridge, which
- * is exactly what the 2006 Wikimedia Commons photo shows (refs/resource-centre/web/commons-resource-centre-2006.jpg):
+ * is exactly what the 2006 Wikimedia Commons photo shows (refs/buildings/resource-centre/web/commons-resource-centre-2006.jpg):
  * pale cream plaster, two storeys (OSM's 1 level / 3.5 m is wrong), lower single-height volumes pushed forward on
  * the south side, a long ribbon window on the upper floor under a thick flat roof slab, a raised planter with bamboo
  * seen through the passage, and round exhaust-fan ports in square plaques on the east block's front.

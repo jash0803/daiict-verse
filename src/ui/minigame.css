@@ -1,0 +1,94 @@
+/* E1 minigame harness: full-screen overlay, top bar, touch pad, result card. Imported by minigames/harness.ts. */
+#minigame {
+  position: fixed; inset: 0; z-index: 25; display: grid; grid-template-rows: auto 1fr; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#minigame[hidden] { display: none; }
+body.mg-on #hud, body.mg-on #labels, body.mg-on #stick { visibility: hidden; }
+
+.mg-top {
+  display: flex; align-items: center; gap: 10px; margin: 12px 12px 0; padding: 8px 8px 8px 16px; border-radius: 999px;
+  background: var(--glass); color: var(--ink); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  font: 700 15px 'DM Sans', sans-serif; z-index: 2;
+}
+.mg-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-hud { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mg-quit {
+  flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(43, 33, 27, 0.1); color: var(--ink); font: 700 16px 'DM Sans', sans-serif;
+}
+.mg-show-result .mg-quit { visibility: hidden; }
+.mg-stage { position: relative; overflow: hidden; }
+
+.mg-toasts { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
+.mg-toast {
+  padding: 8px 14px; border-radius: 999px; background: #2b211b; color: #f6d28a; font: 700 14px 'DM Sans', sans-serif;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); animation: mg-in 0.2s ease-out; transition: opacity 0.5s;
+}
+.mg-toast.out { opacity: 0; }
+.mg-toast-solo { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 26; }
+@keyframes mg-in { from { transform: translateY(-6px); opacity: 0; } }
+
+/* Touch pad: arrows bottom-left, action bottom-right; big enough for thumbs. */
+.mg-pad { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none; }
+.mg-pad[hidden] { display: none; }
+.mg-key {
+  position: absolute; width: 68px; height: 68px; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 50%;
+  background: rgba(43, 33, 27, 0.45); color: #fff; font: 700 24px system-ui, sans-serif; pointer-events: auto;
+  touch-action: none; backdrop-filter: blur(2px);
+}
+.mg-key:active { background: rgba(168, 85, 58, 0.85); transform: scale(0.94); }
+.mg-left { left: 18px; bottom: 28px; }
+.mg-right { left: 166px; bottom: 28px; }
+.mg-up { left: 92px; bottom: 102px; }
+.mg-down { left: 92px; bottom: 28px; }
+.mg-action { right: 24px; bottom: 40px; width: 88px; height: 88px; background: rgba(168, 85, 58, 0.7); }
+@media (hover: hover) and (pointer: fine) { .mg-pad { display: none; } }
+
+/* Result card. */
+.mg-show-result .mg-stage { background: rgba(20, 16, 12, 0.55); backdrop-filter: blur(3px); }
+.mg-show-result .mg-stage > * { visibility: hidden; }
+.mg-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
+  width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 20px 18px;
+  border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45); animation: mg-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+  font: 500 15px 'DM Sans', sans-serif;
+}
+.mg-card[hidden] { display: none; }
+@keyframes mg-pop { from { transform: translate(-50%, -46%) scale(0.9); opacity: 0; } }
+.mg-card-icon { font-size: 44px; line-height: 1; }
+.mg-card h2 { margin: 6px 0 2px; font: italic 600 24px Fraunces, serif; }
+.mg-score { font: 800 46px 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; color: var(--brick); }
+.mg-detail { margin: 0; opacity: 0.7; font-size: 13px; }
+.mg-best { margin: 8px 0 0; font-weight: 700; opacity: 0.75; }
+.mg-best.new { opacity: 1; color: #b5651d; animation: mg-glow 1.2s ease-in-out infinite alternate; }
+@keyframes mg-glow { to { text-shadow: 0 0 12px rgba(246, 210, 138, 0.9); } }
+.mg-reward { display: flex; justify-content: center; gap: 10px; margin: 12px 0 4px; }
+.mg-reward span { padding: 6px 12px; border-radius: 999px; background: rgba(61, 107, 69, 0.12); color: var(--leaf); font-weight: 800; }
+.mg-note { margin: 4px 0 0; font-size: 12px; opacity: 0.65; }
+.mg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.mg-btn {
+  min-height: 46px; border: 0; border-radius: 999px; padding: 10px 14px; cursor: pointer;
+  background: rgba(43, 33, 27, 0.08); color: var(--ink); font: 700 14px 'DM Sans', sans-serif;
+}
+.mg-btn:hover { background: rgba(43, 33, 27, 0.16); }
+.mg-btn.primary { grid-column: 1 / -1; background: var(--brick); color: #fff; }
+.mg-btn kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+@media (hover: none) { .mg-btn kbd { display: none; } }
+
+/* Built-in Samosa Snatch (?game=demo). */
+.mg-demo-item {
+  position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; border: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 40% 35%, #fff8e6, #f2c14e); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  font-size: 40px; line-height: 76px; padding: 0; animation: mg-pop-in 0.18s ease-out; touch-action: none;
+}
+.mg-demo-item.got { animation: mg-got 0.2s ease-out forwards; }
+.mg-demo-item.bad { animation: mg-got 0.2s ease-out forwards; background: #c2452f; }
+@keyframes mg-pop-in { from { transform: scale(0.3); } }
+@keyframes mg-got { to { transform: scale(1.5); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-card, .mg-toast, .mg-demo-item, .mg-best.new { animation: none; }
+}

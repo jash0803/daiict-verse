@@ -119,7 +119,7 @@ export const QUEST_TEXT = {
     ],
     done: 'Free roam unlocked. Campus is yours, fresher.',
   },
-  kaka: { title: "Maggi at Kaka's", blurb: 'A rite of passage. Daily.', steps: ["Buy a Maggi at Kaka's Shop"] },
+  kaka: { title: "Maggi at Kaka's", blurb: 'A rite of passage. Daily.', steps: ["Buy a Maggi at Kaka's Shop (shop row by the south wall, past the hostels)"] },
   library: { title: 'Library hours', blurb: 'The AC is the real reason everyone studies here.', steps: ['Spend 60 seconds at the Resource Centre'] },
   sunset: { title: 'Golden hour', blurb: 'Lotus Pond, 5 to 7 PM. Bring nobody, it is still nice.', steps: ['Be at the Lotus Pond between 17:00 and 19:00 IST'] },
   faculty: {
@@ -165,6 +165,8 @@ export const ACHIEVEMENT_TEXT: Record<string, { name: string; desc: string; icon
   wingPride: { name: 'Wing Pride', desc: 'Put your wing at #1 in the daily tally.', icon: '🚩' },
   alumni: { name: 'Alumni', desc: 'Reach the Alumni level.', icon: '🎓' },
   festTee: { name: 'Fest Tee', desc: 'Attend Synapse at the OAT.', icon: '👕' },
+  clubJoined: { name: 'Club Scene', desc: 'Join a campus club.', icon: '🏅' },
+  clubHopper: { name: 'Club Hopper', desc: 'Join 3 campus clubs.', icon: '🎪' },
 };
 
 export const TOASTS = {

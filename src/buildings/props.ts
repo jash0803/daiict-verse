@@ -16,6 +16,9 @@ const C = (r: number, h: number, x: number, y: number, z: number, color: string,
   color,
 });
 
+/** Frame paint of the stand cycles; the ridden bicycle borrows it when you take one. */
+export const PARKED_CYCLE_COLOR = '#2f5f9a';
+
 /** Prop kinds. Local frame: +z is "front", y = 0 is the ground. */
 const KINDS = {
   /** Pedestrian lamp post, ~4 m. Head glows at night. */
@@ -31,7 +34,7 @@ const KINDS = {
   parkedCycle: () => [
     { g: new THREE.TorusGeometry(0.33, 0.035, 5, 12).rotateY(Math.PI / 2).translate(0, 0.35, -0.52), color: '#1d1d1d' },
     { g: new THREE.TorusGeometry(0.33, 0.035, 5, 12).rotateY(Math.PI / 2).translate(0, 0.35, 0.52), color: '#1d1d1d' },
-    B(0.05, 0.05, 1.0, 0, 0.68, 0, '#2f5f9a'), B(0.45, 0.04, 0.04, 0, 0.98, -0.46, '#1d1d1d'), B(0.18, 0.05, 0.25, 0, 0.92, 0.3, '#1d1d1d'),
+    B(0.05, 0.05, 1.0, 0, 0.68, 0, PARKED_CYCLE_COLOR), B(0.45, 0.04, 0.04, 0, 0.98, -0.46, '#1d1d1d'), B(0.18, 0.05, 0.25, 0, 0.92, 0.3, '#1d1d1d'),
   ],
   parkedBike: () => [
     { g: new THREE.TorusGeometry(0.3, 0.07, 5, 12).rotateY(Math.PI / 2).translate(0, 0.32, -0.6), color: '#1d1d1d' },
@@ -56,6 +59,8 @@ const GLOW: Partial<Record<PropKind, () => THREE.BufferGeometry>> = {
   streetLight: () => new THREE.BoxGeometry(0.35, 0.1, 0.7).translate(0, 6.88, 1.45),
 };
 
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+
 function build(kind: PropKind): THREE.BufferGeometry {
   const parts = KINDS[kind]();
   const geos = parts.map(({ g, color }) => {
@@ -71,8 +76,11 @@ function build(kind: PropKind): THREE.BufferGeometry {
   return mergeGeometries(geos);
 }
 
+export type PropItem = { x: number; z: number; rotY: number; s: number; y: number };
+
 export class Props {
-  private items = new Map<PropKind, { x: number; z: number; rotY: number; s: number; y: number }[]>();
+  private items = new Map<PropKind, PropItem[]>();
+  private meshes = new Map<PropKind, THREE.InstancedMesh>();
   private glowMat = new THREE.MeshLambertMaterial({ color: '#fff3d6', emissive: '#ffd9a0', emissiveIntensity: 0 });
 
   /** rotY uses three.js convention: local +z (front) ends up pointing at (sin rotY, cos rotY). */
@@ -87,6 +95,23 @@ export class Props {
     return n;
   }
 
+  /** Every placement of `kind`, in instance order (index i = instance i of `mesh(kind)`). */
+  list(kind: PropKind): readonly PropItem[] { return this.items.get(kind) ?? []; }
+
+  /** The built InstancedMesh for `kind` (after build()). */
+  mesh(kind: PropKind) { return this.meshes.get(kind); }
+
+  /** Move instance `i` of `kind` (no glow kinds), or hide it with `null`. */
+  place(kind: PropKind, i: number, at: { x: number; z: number; rotY: number } | null) {
+    const mesh = this.meshes.get(kind), p = this.items.get(kind)?.[i];
+    if (!mesh || !p) return;
+    if (at) Object.assign(p, { x: at.x, z: at.z, rotY: at.rotY });
+    _q.setFromAxisAngle(_up, p.rotY);
+    mesh.setMatrixAt(i, _m.compose(_v.set(p.x, p.y, p.z), _q, _s.setScalar(at ? p.s : 0)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere(); // a cycle can be dropped anywhere on campus; keep culling honest
+  }
+
   /** Build all instanced meshes. Call once after every module has added its props. */
   build(): THREE.Group {
     const group = new THREE.Group();
@@ -99,6 +124,7 @@ export class Props {
       list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rotY), s.setScalar(p.s))));
       mesh.castShadow = true;
       group.add(mesh);
+      this.meshes.set(kind, mesh);
       const glow = GLOW[kind];
       if (glow) {
         const gm = new THREE.InstancedMesh(glow(), this.glowMat, list.length);

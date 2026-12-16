@@ -1,12 +1,12 @@
 import { PRESETS, type Mode, type Quality } from '../systems/quality';
 import './settings.css';
 
-/** Every keyboard shortcut in the game (the old bottom help bar lives here now). */
+/** Every keyboard shortcut in the game, shown in its own ⌨️ sheet. */
 const KEYS: [string, string][] = [
   ['W A S D / ←↑↓→', 'Move'], ['Shift', 'Run / boost'], ['Drag', 'Look around'], ['Scroll', 'Zoom'],
-  ['C', 'Cycle on / off'], ['V', 'Scooter on / off'], ['I', 'Interact, shop, start race'], ['E', 'Events & festivals'],
+  ['C', 'Cycle on / off (takes a parked cycle if you stand by one)'], ['V', 'Scooter on / off'], ['I', 'Interact, shop, start race'], ['F', 'Info about the building you\'re near'],['E', 'Events & festivals'],
   ['M', 'Campus map'], ['P', 'Photo mode'], ['R', 'Radio play / pause'], ['Esc', 'Close panels'],
-  ['T', 'Cycle morning, afternoon, evening, night and real time'],
+  ['T', 'Cycle morning, afternoon, evening, night and real time'], ['?', 'This list of shortcuts'],
 ];
 
 const TIMES = [
@@ -22,8 +22,8 @@ const MODES: { mode: Mode; label: string; hint: string }[] = [
 ];
 
 /**
- * ⚙️ button in the top bar plus a small settings sheet: ride (cycle/scooter buttons, moved in from the HUD),
- * graphics preset, shadow toggle, live FPS, and the keyboard shortcuts list.
+ * ⚙️ button at the right end of the top bar plus a small settings sheet: time of day, graphics preset,
+ * shadow toggle and live FPS. Next to it, a ⌨️ button (keyboards only) opens the shortcuts sheet (also `?`).
  * Debug: ?settings=1 opens the sheet on load.
  */
 export class Settings {
@@ -32,6 +32,8 @@ export class Settings {
   private btn: HTMLButtonElement;
   private status: HTMLElement;
   private shadowBox: HTMLInputElement;
+  private keys: HTMLDivElement;
+  private keysBtn: HTMLButtonElement;
 
   constructor(private q: Quality, private onClose: () => void, private time: { get(): { mode: string; hour: number }; set(mode: string): void }) {
     this.btn = Object.assign(document.createElement('button'), {
@@ -39,12 +41,34 @@ export class Settings {
     });
     this.btn.setAttribute('aria-label', 'Settings');
     this.btn.addEventListener('click', () => this.toggle());
-    const slot = document.querySelector('.topbar-right');
-    if (slot) slot.prepend(this.btn);
-    else document.body.append(this.btn);
+    this.keysBtn = Object.assign(document.createElement('button'), {
+      type: 'button', className: 'settings-btn keys-btn', title: 'Keyboard shortcuts (?)', textContent: '⌨️',
+    });
+    this.keysBtn.setAttribute('aria-label', 'Keyboard shortcuts');
+    this.keysBtn.addEventListener('click', () => (this.keys.hidden ? this.showKeys() : this.hideKeys()));
+    (document.querySelector('.topbar-right') ?? document.body).append(this.keysBtn, this.btn);
+
+    this.keys = document.createElement('div');
+    this.keys.id = 'shortcuts';
+    this.keys.className = 'settings-sheet';
+    this.keys.hidden = true;
+    this.keys.innerHTML = `
+      <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+        <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><button type="button" class="settings-x" aria-label="Close">✕</button></header>
+        <dl class="settings-keys">${KEYS.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl>
+      </div>`;
+    document.body.append(this.keys);
+    this.keys.addEventListener('click', (e) => { if (e.target === this.keys) this.hideKeys(); });
+    this.keys.querySelector('.settings-x')!.addEventListener('click', () => this.hideKeys());
+    addEventListener('keydown', (e) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (e.key === '?') this.keys.hidden ? this.showKeys() : this.hideKeys();
+      else if (e.code === 'Escape' && !this.keys.hidden) { e.stopPropagation(); this.hideKeys(); }
+    }, true);
 
     this.root = document.createElement('div');
     this.root.id = 'settings';
+    this.root.className = 'settings-sheet';
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -60,9 +84,6 @@ export class Settings {
         <p class="settings-hint"></p>
         <label class="settings-row"><span>Shadows</span><input type="checkbox" class="settings-switch"></label>
         <p class="settings-status"></p>
-        <details class="settings-keys"><summary class="settings-label">Keyboard shortcuts</summary>
-          <dl>${KEYS.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl>
-        </details>
       </div>`;
     document.body.append(this.root);
     this.status = this.root.querySelector('.settings-status')!;
@@ -87,7 +108,21 @@ export class Settings {
 
   toggle() { this.open ? this.hide() : this.show(); }
 
+  private showKeys() {
+    this.hide();
+    this.keys.hidden = false;
+    this.keysBtn.classList.add('on');
+  }
+
+  private hideKeys() {
+    if (this.keys.hidden) return;
+    this.keys.hidden = true;
+    this.keysBtn.classList.remove('on');
+    this.onClose();
+  }
+
   show() {
+    this.hideKeys();
     this.open = true;
     this.root.hidden = false;
     this.btn.classList.add('on');

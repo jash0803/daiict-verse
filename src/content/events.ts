@@ -91,9 +91,9 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'ifest', name: 'i.Fest', icon: '💻', color: '#1c7ed6',
-    blurb: 'The tech fest. Stalls, hackathons and free stickers near CEP.',
+    blurb: 'The tech fest. Six stalls: three by CEP, three by the Lab Building. Hackathons and free stickers.',
     dates: [{ from: '10-15', to: '10-17' }],
-    window: [9, 21], place: 'cep', crowd: { share: 0.45, radius: 12 },
+    window: [9, 21], place: 'cep', placeName: 'CEP & Lab Building', crowd: { share: 0.45, radius: 12 },
     lines: [
       'Hackathon mein 36 ghante, 0 ghante neend.',
       'Free stickers! Laptop pe jagah bachi hai?',
@@ -127,6 +127,21 @@ export const EVENTS: EventDef[] = [
       'Paani wale guns kisne laaye?',
     ],
     stickers: ['🎨', '🌈', '💦'],
+  },
+  {
+    id: 'youth-run', name: 'Youth Run', icon: '🏃', color: '#1c8fd6',
+    blurb: "Synapse's 7 km run. Flag-off on the road outside the Main Gate, U-turn, back through the arch.",
+    dates: [{ from: '09-29', to: '09-29' }],
+    window: [6, 10], place: 'gate', placeName: 'the Main Gate', crowd: { share: 0.35, radius: 7 },
+    lines: [
+      'Saat kilometre? Main toh Kaka ke yahan tak hi jaata hoon.',
+      'Bib pin kar le, warna timing nahi milegi.',
+      'Subah 6 baje uthna hi asli race hai.',
+      'Free tee ke liye aaya hoon. Honestly.',
+      'U-turn ke baad seedha gate, phir refreshments!',
+      'Paani pee le, Gandhinagar ki dhoop abhi aayegi.',
+    ],
+    stickers: ['🏃', '🏅', '👟', '💧', '⏱️'],
   },
 ];
 

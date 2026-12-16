@@ -9,7 +9,7 @@
  *    and a few benches, dustbins and sign posts at walkway junctions near the academic blocks.
  * Kerbs and edge strips are clipped wherever another road or path joins, so junctions stay open.
  * Everything is merged into one GeoBag (one draw call). Roads are walkable, so there are no colliders.
- * See refs/roads-paths/NOTES.md.
+ * See refs/buildings/roads-paths/NOTES.md.
  */
 import * as THREE from 'three';
 import { closestOnSegment, pointInRing, ringCentroid, type Ring, type Vec2 } from '../world/geo';

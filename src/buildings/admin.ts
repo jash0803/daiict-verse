@@ -11,7 +11,7 @@
  *
  * Style (DA-IICT academic blocks, gallery photos 36/37/51): smooth beige plaster, two storeys, windows set in
  * deep projecting concrete box frames whose tops act as chajjas, a floor band, a parapet, a roof mumty with black
- * tanks, and split-AC units on the walls. See refs/admin/NOTES.md.
+ * tanks, and split-AC units on the walls. See refs/buildings/admin/NOTES.md.
  *
  * Draw calls: merged solid mesh + glass mesh + 1 sign = 3.
  */

@@ -1,6 +1,6 @@
 /**
  * Water features (item #3): the Lotus Pond ("LP"), the small square pond in the north-east, and the two
- * man_made=water_well nodes near Block L & M. See refs/water/NOTES.md.
+ * man_made=water_well nodes near Block L & M. See refs/buildings/water/NOTES.md.
  *
  * Draw calls: one merged GeoBag mesh (walls, rims, leaves, flowers, well frames) + one shared animated water mesh.
  * The water material is a MeshPhongMaterial patched with onBeforeCompile: a procedural normal ripple driven by

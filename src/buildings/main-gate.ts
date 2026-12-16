@@ -5,7 +5,7 @@
  *   local +x = outward (east, towards the approach road), local +z ("s") = along the gate line, north -> south.
  *   Origin = the OSM gate node where the service road crosses (≈ 75.45, 8.07).
  * Arriving from the east facing west, the visitor's RIGHT is north (-s): logo wall, then the guard cabin.
- * See refs/main-gate/NOTES.md.
+ * See refs/buildings/main-gate/NOTES.md.
  */
 import * as THREE from 'three';
 import type { Ring, Vec2 } from '../world/geo';

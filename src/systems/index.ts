@@ -16,6 +16,8 @@ import { Races, START_R, type RaceDef } from './races';
 import { Achievements } from './achievements';
 import { Markers, makeStall } from './markers';
 import { Events } from './events';
+import { Minigames } from '../minigames/harness';
+import { Clubs } from './clubs';
 import type { Vec2 } from '../world/geo';
 
 export interface SystemsOptions {
@@ -51,7 +53,11 @@ export class Systems {
   readonly achievements: Achievements;
   readonly markers = new Markers();
   readonly events: Events;
+  readonly minigames: Minigames;
+  readonly clubs: Clubs;
   readonly ui: SystemsHud;
+  /** Lowest-priority I action set by the world each frame (e.g. ride / park a stand cycle). */
+  sidePrompt: { label: string; act: () => void } | null = null;
   private perk: { mult: number; until: number; label: string } | null = null;
   private last: { x: number; z: number } | null = null;
   private movedAcc = 0;
@@ -81,6 +87,17 @@ export class Systems {
     this.races = new Races(this.data, this.bus, this.places, o.name, toast);
     this.achievements = new Achievements(this.data, this.bus, this.career, this.races, (t, icon) => this.ui.toast(t, icon, 'gold'));
     this.events = new Events({ scene: o.scene, places: this.places, career: this.career, bus: this.bus, hud: o.hud, waypoint: o.waypoint, toast });
+    this.minigames = new Minigames({ scene: o.scene, places: this.places, career: this.career, input: o.input, onClose: o.onClose, name: o.name }); // ?game=<id>
+    this.clubs = new Clubs({ scene: o.scene, places: this.places, quests: this.quests, data: this.data, bus: this.bus, waypoint: o.waypoint, toast, onClose: o.onClose }); // ?club=<id>[:bug|stage|show|join]|reset
+    this.ui.setTrackerHandler(() => { // tap the tracker → track the next unfinished quest (and point the waypoint at it)
+      const act = this.quests.active();
+      if (act.length < 2) return;
+      const cur = act.findIndex((q) => q.id === this.quests.tracked()?.quest.id);
+      const next = act[(cur + 1) % act.length];
+      this.quests.track(next.id);
+      this.wpKey = '';
+      toast(`Tracking: ${next.text.title}`);
+    });
     this.ui.setFestHandler((id) => this.events.choose(id)); // Events panel picks the festival
     this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })));
 
@@ -118,12 +135,13 @@ export class Systems {
   stop() {
     this.races.cancel();
     this.ui.closeModals();
+    this.minigames.quit();
     this.ui.setPrompt(null, null);
     this.markers.hideAll();
   }
 
   /** While true, the player can't move or look (shop/events open, race countdown). */
-  get blocking() { return this.ui.modalOpen || this.races.holding; }
+  get blocking() { return this.ui.modalOpen || this.races.holding || this.minigames.active || this.clubs.open; }
 
   /** Speed multiplier from chai/coffee/juice perks. */
   speedMult() { return this.perk && this.time < this.perk.until ? this.perk.mult : 1; }
@@ -172,6 +190,8 @@ export class Systems {
       const shop = this.shops.find((s) => this.places.inside(s.place, x, z));
       if (shop) { label = PROMPTS.shop(shop.name); act = () => this.openShop(shop); }
     }
+    const club = this.clubs.update(dt, x, z, hour, raceHere ? undefined : questPrompt?.quest, !!act || !!this.races.run); if (club && !this.races.run) ({ label, act } = club);
+    if (!act && this.sidePrompt && !this.races.run) ({ label, act } = this.sidePrompt);
     this.ui.setPrompt(label, act);
     if (act && !this.ui.modalOpen && this.o.input.tapped('KeyI')) act();
     else this.o.input.tapped('KeyI');
@@ -179,6 +199,7 @@ export class Systems {
 
     this.updateGuidance(dt, x, z);
     this.events.update(dt, x, z, hour);
+    this.minigames.update(dt, x, z);
     this.updateHud();
   }
 
@@ -234,7 +255,7 @@ export class Systems {
         for (const p of t.targets) { const d = Math.hypot(p.door[0] - x, p.door[1] - z); if (d < bd) { bd = d; best = p; } }
         if (open && s.kind !== 'race') m.place('quest', best.door, best.ring ? 3 : Math.min(best.radius, 4));
         const key = `q:${t.quest.id}:${t.step}:${best.id}`;
-        if (key !== this.wpKey) { this.wpKey = key; if (open && s.kind !== 'race') this.o.waypoint.set(best.door); }
+        if (key !== this.wpKey) { this.wpKey = key; this.o.waypoint.set(open && s.kind !== 'race' ? best.door : null); }
       } else if (this.wpKey) this.wpKey = '';
       if (this.data.freeRoam) for (const st of this.races.starts()) if (Math.hypot(st.at[0] - x, st.at[1] - z) < 220) m.place('raceStart', st.at, START_R, 10);
     }
@@ -262,7 +283,9 @@ export class Systems {
       if (!inWindow(this.hour, s.window) && s.window) extra = `Opens ${String(s.window[0]).padStart(2, '0')}:00 IST`;
       else if (stay && stay.stayed > 0) extra = `${Math.floor(stay.stayed)} / ${stay.secs} s`;
       else if (t.quest.steps.length > 1) extra = `Step ${t.step + 1} of ${t.quest.steps.length}`;
-      this.ui.setTracker({ title: t.quest.text.title, step: t.text, extra });
+      const act = this.quests.active();
+      const of = act.length > 1 ? `${act.indexOf(t.quest) + 1}/${act.length}` : undefined;
+      this.ui.setTracker({ title: t.quest.text.title, step: t.text, extra, of });
     } else this.ui.setTracker(null);
 
     const left = this.perk ? this.perk.until - this.time : 0;

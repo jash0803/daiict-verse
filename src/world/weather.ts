@@ -8,7 +8,7 @@
  *   puddles on the footpaths (more of them in the monsoon, Jun–Sep), and NPC umbrellas (1 draw call).
  *   Students without an umbrella walk faster until it stops.
  * - Fog: short fog distance and a pale sky.
- * - HUD chip next to the clock: "🌧 28°C Gandhinagar".
+ * - HUD chip next to the clock: "🌧 28°" (the city is in the tooltip).
  * - Debug: `?weather=clear|rain|storm|fog` forces a state and skips the network.
  * - A3 (audio-ambience) tie-in: listen for `verse:weather` on `window` ({ kind, intensity }) for rain/thunder
  *   sounds; `lightning` fires as `verse:thunder` a moment after each flash.
@@ -98,8 +98,6 @@ export class Weather {
   private chip: HTMLElement | null = null;
   private lastChip = '';
   private dayish = true;
-  /** Phones: the topbar has no room for the city name, so show "🌧️ 27°". */
-  private narrow = matchMedia('(max-width: 600px)');
 
   constructor(private o: WeatherOptions) {
     const flag = new URLSearchParams(location.search).get('weather');
@@ -127,7 +125,6 @@ export class Weather {
       this.chip.style.whiteSpace = 'nowrap';
       this.chip.style.flexShrink = '0';
       o.hud.insertBefore(this.chip, o.hud.lastElementChild);
-      this.narrow.addEventListener('change', () => { this.lastChip = ''; this.renderChip(); });
     }
 
     if (this.forced) this.set({ kind: this.forced, tempC: this.forced === 'clear' ? 33 : this.forced === 'fog' ? 16 : 27, intensity: this.forced === 'storm' || this.forced === 'fog' ? 1 : this.forced === 'rain' ? 0.8 : 0, live: false }, true);
@@ -186,14 +183,12 @@ export class Weather {
     if (!this.chip) return;
     const { kind, tempC } = this.state;
     const icon = (!this.dayish && NIGHT_ICON[kind]) || ICON[kind];
-    const text = this.narrow.matches
-      ? `${icon}${tempC === null ? '' : ` ${tempC}°`}`
-      : `${icon} ${tempC === null ? '' : `${tempC}°C `}Gandhinagar`;
+    const text = `${icon}${tempC === null ? '' : ` ${tempC}°`}`;
     if (text === this.lastChip) return;
     this.lastChip = text;
     this.chip.textContent = text;
     this.chip.setAttribute('aria-label', `Weather: ${kind}${tempC === null ? '' : `, ${tempC}°C`}, Gandhinagar`);
-    this.chip.title = this.forced ? `Forced by ?weather=${this.forced}` : this.state.live ? 'Live from Open-Meteo' : 'Offline: showing clear skies';
+    this.chip.title = `Gandhinagar · ${this.forced ? `forced by ?weather=${this.forced}` : this.state.live ? 'live from Open-Meteo' : 'offline: showing clear skies'}`;
   }
 
   // ------------------------------------------------------------------ meshes

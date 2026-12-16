@@ -1,15 +1,15 @@
-/* ⚙️ settings: top-bar button + bottom sheet on phones, centred card on desktop. */
+/* ⚙️ settings + ⌨️ shortcuts: top-bar buttons + bottom sheet on phones, centred card on desktop. */
 .settings-btn {
   width: 40px; height: 40px; border: 0; border-radius: 12px; cursor: pointer; font-size: 18px; line-height: 1;
   background: var(--glass); backdrop-filter: blur(8px); color: var(--ink);
 }
 .settings-btn.on { background: var(--brick); }
 
-#settings {
+.settings-sheet {
   position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
   background: rgba(20, 16, 12, 0.5); backdrop-filter: blur(2px);
 }
-#settings[hidden] { display: none; }
+.settings-sheet[hidden] { display: none; }
 .settings-card {
   width: min(380px, 100%); padding: 16px 18px 14px; border-radius: 16px; background: var(--paper); color: var(--ink);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4); font: 500 14px 'DM Sans', sans-serif; animation: settings-in 0.2s ease-out;
@@ -39,14 +39,15 @@
 .settings-status { margin: 4px 2px 0; font-size: 12px; opacity: 0.6; font-variant-numeric: tabular-nums; }
 
 .settings-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
-.settings-keys { margin-top: 10px; border-top: 1px solid rgba(43, 33, 27, 0.12); }
-.settings-keys summary { cursor: pointer; margin-top: 12px; }
-.settings-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 2px 0; font-size: 13px; align-items: center; }
+.settings-keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 14px 2px 2px; font-size: 13px; align-items: center; }
 .settings-keys dt { margin: 0; }
 .settings-keys dd { margin: 0; opacity: 0.8; }
 .settings-keys kbd { font: 700 11px 'DM Sans', sans-serif; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(43, 33, 27, 0.3); background: #fff; white-space: nowrap; }
 
+/* Touch-only devices have no keyboard: hide the shortcuts button. */
+@media (hover: none) and (pointer: coarse) { .keys-btn { display: none; } }
+
 @media (max-width: 600px) {
-  #settings { place-items: end center; padding: 0; }
+  .settings-sheet { place-items: end center; padding: 0; }
   .settings-card { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }

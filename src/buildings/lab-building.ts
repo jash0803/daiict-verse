@@ -7,7 +7,7 @@
  * from the main academic footway, and the SE corner (-81.8, 192.5). Both corners sit only 2–4 m from the courtyard's
  * own corners, so both are modelled as open ground-floor ways into the courtyard verandah.
  *
- * References (refs/lab-building/web):
+ * References (refs/buildings/lab-building/web):
  * - gallery "Campus 19": the 3-storey courtyard — open verandahs on every floor with slim round white columns, solid
  *   cream upstands with a blue-grey steel rail, a rounded gallery corner, lawn with curving shrub beds, frangipani
  *   trees and a date palm.
