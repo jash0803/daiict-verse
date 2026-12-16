@@ -62,9 +62,14 @@
       </div>
     </div>
     <div class="place-card"><small>YOU'RE NEAR</small><strong id="place">DA-IICT campus</strong></div>
-    <canvas id="minimap" aria-label="Campus minimap"></canvas>
+    <div id="minimap-card">
+      <canvas id="minimap" aria-label="Campus minimap"></canvas>
+      <span class="mm-north">N ↑</span>
+      <button id="minimap-open" class="mm-foot" type="button">Explore the map <kbd>M</kbd></button>
+    </div>
+    <div id="discovered">0 / 0 places discovered</div>
     <button id="bike-btn" class="bike" title="Hop on the cycle (C)">🚲 <span>Cycle</span> <kbd>C</kbd></button>
-    <div class="help">WASD / arrows to move · Shift to run · drag to look · scroll to zoom · M for map · E to interact · J for journal</div>
+    <div class="help">WASD / arrows to move · Shift to run · drag to look · scroll to zoom · M for map · E to interact · J for journal · P for photo</div>
   </main>
   <div id="stick" hidden><div id="knob"></div></div>
 

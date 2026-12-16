@@ -93,6 +93,6 @@
   .sys-journal-btn { top: 64px; left: 212px; }
   .sys-journal-btn span, .sys-journal-btn kbd, .sys-prompt kbd { display: none; }
   .sys-toasts { top: 190px; }
-  .sys-prompt { bottom: 150px; }
+  .sys-prompt { left: 14px; transform: none; bottom: 96px; }
   .sys-board .cols { grid-template-columns: 1fr; }
 }

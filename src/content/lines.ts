@@ -1,6 +1,6 @@
 /**
  * Every line an NPC can say. Hinglish, Gujarati and campus in-jokes live here so they can be
- * reviewed in one place (see docs/DESIGN.md, "Tone"). Keep lines short: they show in a speech
+ * reviewed in one place (see CONTRIBUTING.md, "Writing game content"). Keep lines short: they show in a speech
  * bubble for a few seconds. No real names of real people.
  */
 

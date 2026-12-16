@@ -1,6 +1,5 @@
 /* Full campus map overlay + waypoint chip. Kept separate from style.css; imported by fullmap.ts / waypoint.ts. */
-#minimap { cursor: pointer; transition: box-shadow 0.15s; }
-#minimap:hover { box-shadow: 0 0 0 3px var(--brick), 0 6px 18px rgba(0, 0, 0, 0.25); }
+#minimap-card:hover { box-shadow: 0 0 0 3px var(--brick), 0 6px 18px rgba(0, 0, 0, 0.25); }
 
 #fullmap {
   position: fixed; inset: 0; z-index: 20; padding: 18px;
@@ -42,7 +41,7 @@
 }
 
 #waypoint-chip {
-  position: absolute; right: 14px; bottom: 204px; padding: 8px 14px; border-radius: 12px;
+  position: absolute; right: 14px; bottom: 350px; padding: 8px 14px; border-radius: 12px;
   background: var(--glass); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
   font: 700 13px 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; pointer-events: none;
 }
@@ -53,5 +52,5 @@
   .fullmap-head { top: 18px; left: 18px; right: 18px; }
   .fullmap-legend { left: 18px; bottom: 18px; font-size: 11px; }
   .fullmap-hint { display: none; }
-  #waypoint-chip { bottom: 196px; }
+  #waypoint-chip { bottom: 274px; }
 }

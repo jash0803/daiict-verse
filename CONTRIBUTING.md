@@ -35,12 +35,11 @@ Some principles guide the decisions:
 | 1. Scaffold | Vite + TS + Three.js, sky, third-person character, touch joystick | Done |
 | 2. Map pipeline | `fetch-osm.mjs` → `campus.json`; extruded buildings, path ribbons, instanced trees | Done |
 | 3. Collision | Circle-vs-polygon against footprints, plus raycast camera walls | Done |
-| 4. Landmarks and NPCs | Hand-built Main Gate, LT façades, OAT stage; students who follow the class-bell schedule; ~~dogs, peacocks, squirrels, pigeons with wander/flee state machines~~ (done: `src/npc/`) | In progress |
-| 5. Systems | ~~Full campus map with waypoints~~ (done: press M); first-day quest chain, ₹ wallet, XP levels (Fresher → Sophomore → Junior → Senior → Alumni), races with leaderboards, hostel-wing tally, achievements | Planned |
-| 6. Multiplayer | Cloudflare Worker + Durable Object room over WebSocket, about 10 Hz position updates with client interpolation, name tags, chat, online count | Planned |
-| 7. Polish | Sounds (WebAudio), path lamps at night, mobile performance, campus events (Synapse at the OAT, Navratri garba on the Ground, Exam week) | Planned |
-
-The full design, including the storyline, NPC list, systems, and the architecture approach, is in [docs/DESIGN.md](docs/DESIGN.md). Read it before starting anything big.
+| 4. Landmarks and NPCs | Hand-built modules in `src/buildings/` (Main Gate, roads, water, academic blocks, LTs, hostels, Cafeteria and shops, SAC/OAT, sports); students and staff on the class-bell schedule; dogs, peacocks, squirrels and pigeons in `src/npc/` | Done (a final pass on the small leftover structures is still to come) |
+| 5. Systems | First-day quest chain and side quests, ₹ wallet, XP levels (Fresher → Alumni), shops, races with local leaderboards, hostel-wing tally, achievements, full map with waypoints, photo mode, saving | Done |
+| 6. Polish | Sounds and ambience, loading screen, mobile quality presets, live Gandhinagar weather | Up next |
+| 7. Events and minigames | Synapse at the OAT, Navratri garba on the Ground, Exam week, minigames, cosmetics | Planned |
+| 8. Multiplayer | Presence, name tags, chat, online count | Later |
 
 ---
 
@@ -64,9 +63,9 @@ You don't need to write Three.js to help.
 - **Name the unnamed buildings.** About 17 small structures on campus have no name in OSM. Fix them on OpenStreetMap.
 - **Add building heights.** Only 22 of 52 buildings have `building:levels` set. If you know how many floors a building has, add the tag in OSM.
 - **Write NPC lines.** Short and funny lines with real campus flavour. See [Writing game content](#writing-game-content).
-- **Add path lamps at night.** Use instanced lamp posts along footways that light up when it's dark (see `updateSky` in `src/main.ts`).
-- **Build a landmark.** For example, build the Main Gate from boxes and cylinders in a new `src/world/landmarks.ts`.
+- **Send photos of buildings that look wrong.** Many landmark details are guessed because no public photo exists. A phone photo of a facade, a name board or the Main Gate helps a lot.
 - **Add a settings panel.** Options for shadows on/off, pixel ratio, and mouse sensitivity, saved to `localStorage`.
+- **Add sounds.** Footsteps, the class bell, peacock calls, crickets at night. Use small CC0 files and credit them.
 - **Split the bundle.** The production build warns that the chunk is over 500 kB. Investigate code-splitting or a lighter loading path.
 
 Look for issues labelled **`good first issue`** and **`help wanted`**. If you start something, comment on the issue so two people don't do the same work.
@@ -108,8 +107,10 @@ OpenStreetMap ──(Overpass API)──▶ scripts/fetch-osm.mjs ──▶ src/
                                                                    │
 src/player/input.ts ─▶ src/main.ts (game loop) ◀── src/world/collision.ts
                               │
-                              ├─▶ src/ui/minimap.ts
-                              └─▶ src/ui/labels.ts
+                              ├─▶ src/buildings/  (hand-built landmark modules)
+                              ├─▶ src/npc/        (students, staff, animals)
+                              ├─▶ src/systems/    (quests, wallet, shops, races, achievements)
+                              └─▶ src/ui/         (minimap, full map, labels, photo, radio, HUD)
 ```
 
 **Coordinates.** Everything is in metres in a local frame. The origin is the campus centroid, `x` points **east**, and `z` points **south**. `y` is up. The fetch script projects lat/lon into this frame.
@@ -137,14 +138,14 @@ npm run fetch-osm -- --refresh  # download fresh data from OSM
 
 ### Adding new systems
 
-As the game grows, `main.ts` should stay small. Put new features in their own modules and call them from the loop:
+`main.ts` should stay small. Put new features in their own modules and call them from the loop:
 
-- `src/world/landmarks.ts`: hand-built landmark meshes
-- `src/world/overrides.ts`: corrections to OSM data that can't or shouldn't be made upstream (see below)
+- `src/buildings/<slug>.ts`: a hand-built landmark. It exports an `ItemModule` (see `src/buildings/types.ts`), claims the OSM ids it replaces, and is registered in `src/buildings/index.ts`. Use the parts in `kit.ts` and the props in `props.ts`, and check it with `npm run shoot -- <slug>`. Budget: 15,000 triangles and 6 draw calls or fewer per item.
 - `src/npc/`: NPC agents and their state machines
-- `src/content/lines.ts`: all NPC chatter and quest text, kept separate from logic
-- `src/systems/`: quests, wallet, XP, races
-- `worker/`: Cloudflare Worker and Durable Object for multiplayer
+- `src/content/`: all NPC chatter, quest, shop and achievement text, kept separate from logic
+- `src/systems/`: quests, wallet, XP, shops, races, achievements. Systems talk to each other through the typed event bus in `src/systems/bus.ts`.
+- `src/ui/`: HUD panels and overlays
+- `src/world/overrides.ts`: corrections to OSM data that can't or shouldn't be made upstream (see below)
 
 If you're unsure where something goes, open an issue or a draft PR and ask.
 
@@ -198,7 +199,7 @@ NPC lines, quest text, and signs are a big part of what makes this feel like DA-
 - **Use the campus voice.** Hinglish and Gujarati are welcome, and so are real places, inside jokes, and exam-week pain.
 - **Keep it kind.** Joke about situations (the 8 AM LT, the Cafeteria queue, Wi-Fi in the wings), not about real, identifiable people. Nothing casteist, communal, sexist, or otherwise hateful.
 - **Use real places.** Use the names as they appear on campus so players recognise them.
-- Content goes in `src/content/lines.ts`, grouped by speaker or context. If that file doesn't exist yet, include it in your PR.
+- NPC chatter goes in `src/content/lines.ts`, grouped by speaker or mood. Quest, shop and achievement text goes in `src/content/quests.ts`.
 
 Not a coder? Open an issue with the **Content idea** template and paste your lines. Someone will wire them in.
 

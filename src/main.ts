@@ -15,6 +15,7 @@ import { People } from './npc/people';
 import { Speech } from './ui/speech';
 import { FullMap } from './ui/fullmap';
 import { Waypoint } from './ui/waypoint';
+import { PhotoMode } from './ui/photo';
 import { Systems } from './systems';
 import type { WingId } from './content/quests';
 
@@ -110,7 +111,8 @@ const cam = { yaw: Math.PI / 2, pitch: 0.32, dist: 9 };
 const RADIUS = 0.4;
 
 const input = new Input(canvas, $('stick'), $('knob'));
-const minimap = new Minimap($<HTMLCanvasElement>('minimap'), campus);
+const minimap = new Minimap($<HTMLCanvasElement>('minimap'), campus, world.labels, $('discovered'));
+const photo = new PhotoMode(() => canvas.focus());
 const waypoint = new Waypoint($('hud'));
 const fullmap = new FullMap(campus, {
   onWaypoint: (p) => waypoint.set(p),
@@ -126,7 +128,7 @@ function openMap() {
   fullmap.show(player.x, player.z);
   input.keys.clear(); // a held W must not keep walking behind the map
 }
-$('minimap').addEventListener('click', openMap);
+$('minimap-card').addEventListener('click', openMap);
 
 if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, renderer, animals, people, waypoint, fullmap, systems } });
 
@@ -194,7 +196,7 @@ $('entry-form').addEventListener('submit', (e) => {
   playing = true;
   canvas.focus();
 });
-$('home').addEventListener('click', () => { playing = false; systems.stop(); speech.clear(); fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
+$('home').addEventListener('click', () => { playing = false; photo.hide(); systems.stop(); speech.clear(); fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
 $('bike-btn').addEventListener('click', () => toggleBike());
 function toggleBike() {
   player.riding = !player.riding;
@@ -241,16 +243,20 @@ renderer.setAnimationLoop(() => {
   if (playing) {
     if (input.tapped('KeyC')) toggleBike();
     if (input.tapped('KeyR')) radio.toggle();
-    if (input.tapped('KeyM')) fullmap.open ? fullmap.hide() : openMap();
-    if (input.tapped('Escape') && fullmap.open) fullmap.hide();
+    if (input.tapped('KeyP')) {
+      if (photo.open) photo.hide();
+      else if (!fullmap.open && !systems.blocking) { photo.take(renderer, scene, camera, $('place').textContent || 'DA-IICT campus'); input.keys.clear(); }
+    }
+    if (input.tapped('KeyM') && !photo.open) fullmap.open ? fullmap.hide() : openMap();
+    if (input.tapped('Escape')) { if (photo.open) photo.hide(); else if (fullmap.open) fullmap.hide(); }
     const look = input.consumeLook();
     // While the map is open the world keeps running, but the player stands still.
-    if (fullmap.open || systems.blocking) look.x = look.y = look.zoom = 0;
+    if (fullmap.open || photo.open || systems.blocking) look.x = look.y = look.zoom = 0;
     cam.yaw -= look.x * 0.005;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + look.y * 0.004, 0.05, 1.2);
     cam.dist = THREE.MathUtils.clamp(cam.dist + look.zoom * 1.2, 3.5, 30);
 
-    const { x: ax, y: ay } = fullmap.open || systems.blocking ? { x: 0, y: 0 } : input.axes();
+    const { x: ax, y: ay } = fullmap.open || photo.open || systems.blocking ? { x: 0, y: 0 } : input.axes();
     const sprint = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
     const maxSpeed = (player.riding ? (sprint ? 11 : 8) : sprint ? 6 : 3.4) * systems.speedMult();
     const moving = ax !== 0 || ay !== 0;
@@ -322,6 +328,7 @@ renderer.setAnimationLoop(() => {
     $('place').textContent = here ? here.name : 'DA-IICT campus';
     if (fullmap.open) fullmap.draw(player, waypoint.pos, animals.dots());
     else minimap.draw(player.x, player.z, player.heading, waypoint.pos);
+    minimap.updateDiscovered(dt, player.x, player.z);
     systems.update(dt, player, skyState.hour);
     waypoint.update(player.x, player.z);
     labels.update(camera, player.x, player.z);

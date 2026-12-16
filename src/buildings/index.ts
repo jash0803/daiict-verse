@@ -1,6 +1,6 @@
 /**
  * Registry of detailed item modules. Each agent adds ONE import + one entry to MODULES, in queue order.
- * See docs/BUILDING_AGENTS.md for the spec every module follows.
+ * See "Adding new systems" in CONTRIBUTING.md for what a module looks like.
  */
 import * as THREE from 'three';
 import * as kit from './kit';
@@ -13,6 +13,14 @@ import { item as water } from './water';
 import { item as admin } from './admin';
 import { item as resourceCentre } from './resource-centre';
 import { item as facultyBlocks } from './faculty-blocks';
+import { item as cepBlock } from './cep-block';
+import { item as labBuilding } from './lab-building';
+import { item as lectureTheatres } from './lecture-theatres';
+import { item as boysHostels } from './boys-hostels';
+import { item as cafeteriaShops } from './cafeteria-shops';
+import { item as groundsSports } from './grounds-sports';
+import { item as sacOat } from './sac-oat';
+import { item as womenHostel } from './women-hostel';
 
 export const MODULES: ItemModule[] = [
   mainGate,
@@ -21,6 +29,14 @@ export const MODULES: ItemModule[] = [
   admin,
   resourceCentre,
   facultyBlocks,
+  cepBlock,
+  labBuilding,
+  lectureTheatres,
+  boysHostels,
+  cafeteriaShops,
+  groundsSports,
+  sacOat,
+  womenHostel,
   // 1 main-gate, 2 roads-paths, 3 water, 4 admin, ... (added by agents, in order)
 ];
 
