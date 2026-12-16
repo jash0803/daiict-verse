@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inject } from '@vercel/analytics';
 import campusData from './data/campus.json';
 import { buildCampus, nearestLabel } from './world/campus';
 import { Collision } from './world/collision';
@@ -24,6 +25,8 @@ import { Quality } from './systems/quality';
 import { Settings } from './ui/settings';
 import { loading } from './ui/loading';
 import { Weather } from './world/weather';
+
+inject();
 
 const campus = campusData as unknown as Campus;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
