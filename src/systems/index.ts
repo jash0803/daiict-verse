@@ -4,7 +4,7 @@ import type { Collision } from '../world/collision';
 import type { Input } from '../player/input';
 import type { Waypoint } from '../ui/waypoint';
 import { SystemsHud, type JournalData } from '../ui/systemsHud';
-import { ACHIEVEMENT_TEXT, GUARD_ID_LINES, LEVELS, PROMPTS, RACE_TEXT, TOASTS, WINGS, type WingId } from '../content/quests';
+import { ACHIEVEMENT_TEXT, GUARD_ID_LINES, LEVELS, PROMPTS, RACE_LINES, RACE_TEXT, TOASTS, WINGS, type WingId } from '../content/quests';
 import { pick } from '../content/lines';
 import { Bus, type RaceMode } from './bus';
 import { load, reset, save, type SaveData } from './save';
@@ -15,6 +15,7 @@ import { Quests, QUESTS, inWindow } from './quests';
 import { Races, START_R, type RaceDef } from './races';
 import { Achievements } from './achievements';
 import { Markers, makeStall } from './markers';
+import { Events } from './events';
 import type { Vec2 } from '../world/geo';
 
 export interface SystemsOptions {
@@ -30,7 +31,7 @@ export interface SystemsOptions {
   onClose: () => void;
   name: () => string;
 }
-export interface SystemsPlayer { x: number; z: number; riding: boolean }
+export interface SystemsPlayer { x: number; z: number; riding: boolean; scooter?: boolean }
 
 const fmt = (ms: number) => {
   const s = ms / 1000, m = Math.floor(s / 60);
@@ -49,6 +50,7 @@ export class Systems {
   readonly races: Races;
   readonly achievements: Achievements;
   readonly markers = new Markers();
+  readonly events: Events;
   readonly ui: SystemsHud;
   private perk: { mult: number; until: number; label: string } | null = null;
   private last: { x: number; z: number } | null = null;
@@ -79,6 +81,8 @@ export class Systems {
     this.races = new Races(this.data, this.bus, this.places, o.name, toast);
     this.achievements = new Achievements(this.data, this.bus, this.career, this.races, (t, icon) => this.ui.toast(t, icon, 'gold'));
     this.ui.setJournalSource(() => this.journal(), (id) => { this.quests.track(id); this.wpKey = ''; });
+    this.events = new Events({ scene: o.scene, places: this.places, career: this.career, bus: this.bus, hud: o.hud, waypoint: o.waypoint, toast });
+    this.ui.setFestHandler((id) => this.events.choose(id)); // Journal 🎉 tab picks the festival
 
     this.bus.on('xp', ({ amount }) => this.ui.toast(`+${amount} XP`, '✨', 'xp'));
     this.bus.on('money', ({ amount, reason }) => { if (amount > 0) this.ui.toast(`+₹${amount} · ${reason}`, '💰', 'money'); });
@@ -135,7 +139,7 @@ export class Systems {
     if (this.last) {
       const d = Math.hypot(x - this.last.x, z - this.last.z);
       if (d < 5) {
-        if (player.riding) this.data.stats.cycled += d; else this.data.stats.walked += d;
+        if (player.scooter) { /* motor miles don't count toward walking or cycling */ } else if (player.riding) this.data.stats.cycled += d; else this.data.stats.walked += d;
         this.movedAcc += d;
         if (this.movedAcc > 25) { this.movedAcc = 0; save(this.data); this.bus.emit('moved', { metres: d, riding: player.riding }); }
       }
@@ -156,11 +160,12 @@ export class Systems {
     }
 
     const questPrompt = this.quests.update(dt, x, z, hour);
-    this.races.update(dt, x, z, player.riding);
+    if (player.scooter && this.races.run) this.races.cancel(RACE_LINES.modeSwitch);
+    else this.races.update(dt, x, z, player.riding);
 
     // ---- what E does here: race start > quest interaction > shop
     let label: string | null = null, act: (() => void) | null = null;
-    const raceHere = this.data.freeRoam ? this.races.startAt(x, z) : null;
+    const raceHere = this.data.freeRoam && !player.scooter ? this.races.startAt(x, z) : null;
     if (raceHere) { label = PROMPTS.race(RACE_TEXT[raceHere.id].name); act = () => this.startRace(raceHere, player.riding ? 'cycle' : 'walk'); }
     else if (questPrompt && !this.races.run) { label = PROMPTS.guard; act = () => this.interact(questPrompt.quest); }
     else if (!this.races.run) {
@@ -173,6 +178,7 @@ export class Systems {
     if (this.o.input.tapped('KeyJ')) this.ui.toggleJournal();
 
     this.updateGuidance(dt, x, z);
+    this.events.update(dt, x, z, hour);
     this.updateHud();
   }
 
@@ -282,6 +288,7 @@ export class Systems {
         },
       })) : [],
       tally: this.races.tally(),
+      fests: this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })),
     };
   }
 }

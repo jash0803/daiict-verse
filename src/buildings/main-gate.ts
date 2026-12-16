@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import type { Ring, Vec2 } from '../world/geo';
 import type { ItemModule } from './types';
+import type { Campus } from '../world/types';
 
 const OSM_HUT = 'w1374932457'; // 48 m² block straddling the boundary at the gate's south end
 
@@ -266,3 +267,24 @@ export const item: ItemModule = {
     };
   },
 };
+
+/**
+ * Where a fresh entry starts: on the approach road outside the gate, facing in.
+ * Uses the same local frame as the build above (+x outward, s along the gate line).
+ */
+export function gateSpawn(campus: Campus): { pos: Vec2; heading: number } | null {
+  const pts = campus.gate?.points;
+  if (!pts || pts.length < 2) return null;
+  const first = pts[0], last = pts[pts.length - 1];
+  const O: Vec2 = pts.length > 2 ? pts[1] : [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+  const dl = Math.hypot(last[0] - first[0], last[1] - first[1]);
+  const th = Math.atan2((last[0] - first[0]) / dl, (last[1] - first[1]) / dl);
+  const c = Math.cos(th), s = Math.sin(th);
+  const toWorld = ([x, z]: Vec2): Vec2 => [O[0] + x * c + z * s, O[1] - x * s + z * c];
+  const sOf = (p: Vec2) => (p[0] - O[0]) * s + (p[1] - O[1]) * c;
+  const sN = sOf(first), sS = sOf(last);
+  // Centre of the approach road: from the exit lane's north edge to the entry lane's south edge (see build).
+  const sMid = (sN + 4.25 + sS - 1.3) / 2;
+  const pos = toWorld([22, sMid]), ahead = toWorld([0, sMid]);
+  return { pos, heading: Math.atan2(-(ahead[0] - pos[0]), -(ahead[1] - pos[1])) };
+}

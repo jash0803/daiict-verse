@@ -4,11 +4,10 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
 }
 .sys-status { position: absolute; top: 70px; left: 14px; width: 220px; padding: 9px 12px 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
-.sys-level { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.sys-level strong { font: 600 16px Fraunces, serif; }
-.sys-level span { font-size: 11px; opacity: 0.65; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sys-rupees { grid-row: 1; grid-column: 2; font: 700 15px 'DM Sans', sans-serif; color: var(--leaf); font-variant-numeric: tabular-nums; }
-.sys-xpbar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(43, 33, 27, 0.14); overflow: hidden; }
+.sys-level { font: 600 16px Fraunces, serif; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sys-rupees { font: 700 15px 'DM Sans', sans-serif; color: var(--leaf); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sys-xpbar { height: 6px; border-radius: 99px; background: rgba(43, 33, 27, 0.14); overflow: hidden; }
+.sys-xp { font-size: 11px; opacity: 0.65; font-variant-numeric: tabular-nums; white-space: nowrap; justify-self: end; }
 .sys-xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #d8a33a, var(--brick)); border-radius: inherit; transition: width 0.4s; }
 
 .sys-tracker { position: absolute; top: 142px; left: 14px; width: 260px; padding: 10px 13px; border-left: 4px solid #f0b84a; }
@@ -83,8 +82,8 @@
 .sys-tally li { font-size: 14px; padding: 6px 0; border-top: 1px solid rgba(43, 33, 27, 0.1); }
 
 /* Welcome-screen wing picker (index.html). */
-.wing-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-.wing { border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); color: inherit; border-radius: 999px; padding: 6px 11px; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
+.wing-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.wing { white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); color: inherit; border-radius: 999px; padding: 6px 11px; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
 .wing.on { background: var(--brick); border-color: #fff; }
 
 @media (max-width: 720px), (pointer: coarse) {
@@ -93,6 +92,6 @@
   .sys-journal-btn { top: 64px; left: 212px; }
   .sys-journal-btn span, .sys-journal-btn kbd, .sys-prompt kbd { display: none; }
   .sys-toasts { top: 190px; }
-  .sys-prompt { left: 14px; transform: none; bottom: 96px; }
+  .sys-prompt { left: 14px; transform: none; bottom: 124px; } /* above the speedometer + place card */
   .sys-board .cols { grid-template-columns: 1fr; }
 }

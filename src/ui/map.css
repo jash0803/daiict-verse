@@ -27,7 +27,7 @@
 .fullmap-close:hover { background: var(--brick); color: #fff; }
 .fullmap-close kbd { font: inherit; font-size: 11px; opacity: 0.6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .fullmap-legend {
-  position: absolute; left: 30px; bottom: 30px; margin: 0; padding: 10px 14px; list-style: none;
+  position: absolute; right: 30px; bottom: 30px; margin: 0; padding: 10px 14px; list-style: none;
   background: var(--glass); border-radius: 12px; font-size: 12px; display: grid; gap: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); pointer-events: none;
 }
@@ -40,6 +40,24 @@
   background: var(--glass); border-radius: 12px; font-size: 12px; white-space: nowrap; pointer-events: none;
 }
 
+/* Go-to panel: every building, tap to teleport. */
+.fullmap-goto {
+  position: absolute; left: 30px; top: 84px; bottom: 30px; width: 220px; display: flex; flex-direction: column;
+  background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+.fullmap-goto-title { margin: 0; padding: 10px 14px 2px; font: 600 16px Fraunces, serif; }
+.fullmap-goto-list { overflow-y: auto; padding: 0 8px 10px; overscroll-behavior: contain; }
+.fullmap-goto h3 {
+  margin: 10px 6px 4px; font: 700 10px 'DM Sans', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6;
+}
+.fullmap-goto ul { list-style: none; margin: 0; padding: 0; }
+.fullmap-goto li button {
+  width: 100%; text-align: left; border: 0; background: none; cursor: pointer; border-radius: 8px;
+  padding: 7px 8px; color: var(--ink); font: 500 13px 'DM Sans', sans-serif;
+}
+.fullmap-goto li button:hover, .fullmap-goto li button:focus-visible { background: var(--brick); color: #fff; outline: none; }
+
 #waypoint-chip {
   position: absolute; right: 14px; bottom: 350px; padding: 8px 14px; border-radius: 12px;
   background: var(--glass); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
@@ -50,7 +68,10 @@
 @media (max-width: 700px) {
   #fullmap { padding: 8px; }
   .fullmap-head { top: 18px; left: 18px; right: 18px; }
-  .fullmap-legend { left: 18px; bottom: 18px; font-size: 11px; }
+  .fullmap-legend { right: 18px; bottom: 18px; font-size: 11px; }
   .fullmap-hint { display: none; }
+  .fullmap-goto { left: 18px; top: 70px; bottom: 18px; width: min(160px, 42vw); }
+  .fullmap-goto-title { font-size: 14px; padding: 8px 10px 0; }
+  .fullmap-goto li button { padding: 8px 6px; font-size: 13px; }
   #waypoint-chip { bottom: 274px; }
 }

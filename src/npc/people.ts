@@ -137,6 +137,12 @@ export class People {
   private period = -1;
   private ambientT = 4;
   private has = { bag: [] as boolean[], braid: [] as boolean[], cap: [] as boolean[] };
+  private crowd: { place: Place; share: number } | null = null;
+  /** Events hook (src/systems/events.ts): send `share` of students' plans to an area; null clears. Students replan within ~40 s. */
+  setCrowd(c: { name: string; at: Vec2; area: Ring | null; share: number } | null) {
+    this.crowd = c && { share: c.share, place: { name: c.name, door: c.at, node: this.graph.closest(c.at[0], c.at[1]), area: c.area } };
+    for (const p of this.people) if (p.role === 'student') p.replanAt = this.time + this.rand() * 40;
+  }
 
   constructor(private o: PeopleOptions) {
     this.graph = new WalkGraph(o.campus.paths, (x, z) => pointInRing(x, z, o.campus.boundary), (x, z) => o.collision.isBlocked(x, z, 0));
@@ -296,6 +302,7 @@ export class People {
   }
 
   private choosePlace(p: Person): Place | null {
+    if (this.crowd && this.rand() < this.crowd.share) return this.crowd.place;
     const w = PERIODS[p.period].w;
     let total = 0;
     for (const v of Object.values(w)) total += v!;

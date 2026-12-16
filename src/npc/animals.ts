@@ -29,13 +29,14 @@ interface Agent {
   pose: number; // 0..1: dog nap roll, peacock tail fan, squirrel climb pitch
   cooldown: number; // dog: seconds before it may follow again
   hidden: boolean;
+  culled: boolean; // dropped by the quality tier (setShare)
   flock: Flock | null;
   ox: number; oz: number; // pigeon offset from flock centre
   sx: number; sz: number; // pigeon flight start
   tree: { x: number; z: number; s: number } | null;
 }
 
-interface Flock { birds: Agent[]; roosts: Vec2[]; at: number; flying: boolean; t: number; dur: number }
+interface Flock { culled: boolean; birds: Agent[]; roosts: Vec2[]; at: number; flying: boolean; t: number; dur: number }
 
 export interface AnimalPlayer { x: number; z: number; speed: number; riding: boolean }
 export interface AnimalDot { x: number; z: number; species: Species }
@@ -64,7 +65,9 @@ export class Animals {
   readonly mesh = new THREE.Group();
   private agents: Agent[] = [];
   private flocks: Flock[] = [];
-  private rand = mulberry32(7);
+  /** Fresh layout every page load; ?animalSeed=N reproduces one. */
+  readonly seed: number;
+  private rand: () => number;
   private water: Ring[];
   private trees: TreeSpot[];
   private time = 0;
@@ -74,6 +77,10 @@ export class Animals {
   };
 
   constructor(private o: AnimalsOptions) {
+    const fixed = Number(new URLSearchParams(location.search).get('animalSeed'));
+    this.seed = Number.isFinite(fixed) && fixed > 0 ? fixed >>> 0 : (Math.random() * 2 ** 32) >>> 0;
+    if (import.meta.env.DEV) console.debug(`[animals] seed ${this.seed} (repro: ?animalSeed=${this.seed})`);
+    this.rand = mulberry32(this.seed ^ 0x9e3779b9);
     this.water = o.campus.areas.filter((a) => a.kind === 'water').map((a) => a.ring);
     this.trees = o.trees ?? [];
     const birds = COUNTS.flocks * COUNTS.perFlock;
@@ -88,7 +95,7 @@ export class Animals {
 
   // ------------------------------------------------------------------ spawning
   private spawn() {
-    const rnd = mulberry32(2001); // placement is deterministic, like the trees
+    const rnd = mulberry32(this.seed);
     const near = (re: RegExp) => this.o.labels.filter((l) => re.test(l.name)).map((l) => [l.pos.x, l.pos.z] as Vec2);
     const around = (c: Vec2, rMin: number, rMax: number, pad: number): Vec2 | null => {
       for (let k = 0; k < 30; k++) {
@@ -113,7 +120,7 @@ export class Animals {
     // Dogs hang around food and hostels.
     const dogHomes = near(/cafeteria|nescafe|wing|block l|oat|kaka/i);
     for (let i = 0; i < COUNTS.dog; i++) {
-      const c = dogHomes.length ? dogHomes[i % dogHomes.length] : fallback();
+      const c = dogHomes.length ? dogHomes[Math.floor(rnd() * dogHomes.length)] : fallback();
       const p = (dogHomes.length && around(c, 8, 16, 0.6)) || fallback();
       const a = this.add('dog', i, p, 0.35);
       a.state = 'nap';
@@ -139,12 +146,16 @@ export class Animals {
 
     // Pigeon flocks: each has three roosts (near a busy building) and hops between them.
     const flockHomes = near(/cafeteria|lecture theatre|resource centre/i);
+    for (let k = flockHomes.length - 1; k > 0; k--) { // shuffle so each flock gets a different random home
+      const j = Math.floor(rnd() * (k + 1));
+      [flockHomes[k], flockHomes[j]] = [flockHomes[j], flockHomes[k]];
+    }
     let bi = 0;
     for (let f = 0; f < COUNTS.flocks; f++) {
       const c = flockHomes.length ? flockHomes[f % flockHomes.length] : fallback();
       const roosts: Vec2[] = [];
       for (let k = 0; k < 3; k++) roosts.push(around(c, 14, 40, 2.5) ?? fallback());
-      const flock: Flock = { birds: [], roosts, at: 0, flying: false, t: 0, dur: 1 };
+      const flock: Flock = { culled: false, birds: [], roosts, at: 0, flying: false, t: 0, dur: 1 };
       for (let k = 0; k < COUNTS.perFlock; k++) {
         const ox = (rnd() - 0.5) * 3, oz = (rnd() - 0.5) * 3;
         const a = this.add('pigeon', bi++, [roosts[0][0] + ox, roosts[0][1] + oz], 0.1);
@@ -160,11 +171,26 @@ export class Animals {
   private add(sp: Species, i: number, p: Vec2, radius: number): Agent {
     const a: Agent = {
       sp, i, x: p[0], z: p[1], y: 0, heading: this.rand() * Math.PI * 2, speed: 0, state: 'idle', timer: this.rand() * 4,
-      tx: p[0], tz: p[1], hx: p[0], hz: p[1], radius, phase: this.rand() * 10, pose: 0, cooldown: 0, hidden: false,
+      tx: p[0], tz: p[1], hx: p[0], hz: p[1], radius, phase: this.rand() * 10, pose: 0, cooldown: 0, hidden: false, culled: false,
       flock: null, ox: 0, oz: 0, sx: 0, sz: 0, tree: null,
     };
     this.agents.push(a);
     return a;
+  }
+
+  /**
+   * Keep only a share of the animals (quality tier). Every Nth dog/peacock/squirrel and every Nth
+   * pigeon flock stays; since placement is random per load, the survivors are still spread randomly.
+   */
+  setShare(share: number) {
+    const step = share >= 1 ? 1 : Math.max(1, Math.round(1 / share));
+    this.flocks.forEach((f, k) => {
+      f.culled = k % step !== 0;
+      for (const b of f.birds) b.culled = f.culled;
+    });
+    for (const a of this.agents) if (a.sp !== 'pigeon') a.culled = a.i % step !== 0;
+    for (const a of this.agents) if (a.culled) this.render(a, 0);
+    for (const m of Object.values(this.meshes)) m.instanceMatrix.needsUpdate = true;
   }
 
   /** Open ground: inside the campus wall, not in a building, not in water. */
@@ -232,8 +258,9 @@ export class Animals {
     const { daylight, hour } = env;
     const night = daylight < 0.2;
     const scare = player.riding || player.speed > 5 ? 1.6 : 1;
-    for (const f of this.flocks) this.updateFlock(f, dt, player, night, active, scare);
+    for (const f of this.flocks) if (!f.culled) this.updateFlock(f, dt, player, night, active, scare);
     for (const a of this.agents) {
+      if (a.culled) continue; // matrix already parked at zero scale by setShare
       const pd = Math.hypot(a.x - player.x, a.z - player.z);
       switch (a.sp) {
         case 'dog': this.updateDog(a, dt, player, pd, daylight, hour, active); break;
@@ -438,7 +465,7 @@ export class Animals {
   private render(a: Agent, dt: number) {
     const M = this.meshes;
     const body = a.sp === 'dog' ? M.dog : a.sp === 'peacock' ? M.peacock : a.sp === 'squirrel' ? M.squirrel : M.pigeon;
-    if (a.hidden) {
+    if (a.hidden || a.culled) {
       body.setMatrixAt(a.i, _zero);
       if (a.sp === 'peacock') M.tail.setMatrixAt(a.i, _zero);
       if (a.sp === 'pigeon') M.wings.setMatrixAt(a.i, _zero);
@@ -481,6 +508,6 @@ export class Animals {
 
   /** Visible animals, for the full map. */
   *dots(): Generator<AnimalDot> {
-    for (const a of this.agents) if (!a.hidden) yield { x: a.x, z: a.z, species: a.sp };
+    for (const a of this.agents) if (!a.hidden && !a.culled) yield { x: a.x, z: a.z, species: a.sp };
   }
 }

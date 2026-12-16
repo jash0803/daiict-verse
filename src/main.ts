@@ -4,20 +4,26 @@ import { buildCampus, nearestLabel } from './world/campus';
 import { Collision } from './world/collision';
 import type { Campus } from './world/types';
 import { Input } from './player/input';
-import { makeCharacter, type Look } from './player/character';
+import { makeCharacter, MOVE, type Look, type Vehicle } from './player/character';
 import { Minimap } from './ui/minimap';
 import { Labels } from './ui/labels';
 import { Radio } from './ui/radio';
 import { setNight } from './buildings/kit';
 import { ringBounds } from './world/geo';
+import { gateSpawn } from './buildings/main-gate';
 import { Animals } from './npc/animals';
 import { People } from './npc/people';
 import { Speech } from './ui/speech';
 import { FullMap } from './ui/fullmap';
+import { buildDestinations } from './ui/destinations';
 import { Waypoint } from './ui/waypoint';
 import { PhotoMode } from './ui/photo';
 import { Systems } from './systems';
 import type { WingId } from './content/quests';
+import { Quality } from './systems/quality';
+import { Settings } from './ui/settings';
+import { loading } from './ui/loading';
+import { Weather } from './world/weather';
 
 const campus = campusData as unknown as Campus;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,9 +49,11 @@ sun.shadow.bias = -0.0005;
 scene.add(hemi, sun, sun.target);
 const sunOffset = new THREE.Vector3(120, 200, -60);
 
+await loading.stage('campus');
 const world = buildCampus(campus);
 scene.add(world.group);
-const collision = new Collision(world.solids, campus.boundary);
+const collision = new Collision(world.solids, campus.boundary, campus.gate?.points);
+await loading.stage('people');
 const animals = new Animals({ campus, collision, labels: world.labels, trees: world.trees });
 scene.add(animals.mesh);
 const speech = new Speech($('labels'));
@@ -55,6 +63,9 @@ const people = new People({
   onSay: (at, text, seconds) => speech.say(at, text, seconds),
 });
 scene.add(people.mesh);
+const quality = new Quality({ renderer, sun, people, world: world.group, treeCount: world.trees.length, animals });
+new Settings(quality, () => canvas.focus());
+const weather = new Weather({ scene, camera, campus, ground: world.group, people, hud: document.querySelector('.topbar-right') });
 
 // ---------- day / night from real IST ----------
 const DAY = { sky: new THREE.Color('#9cc7e8'), fog: new THREE.Color('#d8d2bd') };
@@ -106,31 +117,54 @@ scene.add(character.root);
 
 // Spawn just inside the Main Gate, facing into campus (west).
 const gateMid = campus.gate ? campus.gate.points[Math.floor(campus.gate.points.length / 2)] : [0, 0];
-const player = { x: gateMid[0] - 8, z: gateMid[1], heading: Math.PI / 2, speed: 0, riding: false };
+const player = { x: gateMid[0] - 8, z: gateMid[1], heading: Math.PI / 2, speed: 0, riding: false, vehicle: 'foot' as Vehicle, turnRate: 0 };
+/** What the progress systems see: cycling counts as cycling; the scooter is neither walking nor a race mode. */
+const sysPlayer = { x: 0, z: 0, riding: false, scooter: false };
 const cam = { yaw: Math.PI / 2, pitch: 0.32, dist: 9 };
-const RADIUS = 0.4;
+/** Every entry starts on the road outside the Main Gate, facing in. */
+const spawn = gateSpawn(campus);
+function placeAtSpawn() {
+  setVehicle('foot');
+  player.speed = 0;
+  if (!spawn) return;
+  [player.x, player.z] = spawn.pos;
+  player.heading = cam.yaw = spawn.heading;
+}
 
 const input = new Input(canvas, $('stick'), $('knob'));
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'), campus, world.labels, $('discovered'));
 const photo = new PhotoMode(() => canvas.focus());
 const waypoint = new Waypoint($('hud'));
-const fullmap = new FullMap(campus, {
-  onWaypoint: (p) => waypoint.set(p),
-  getWaypoint: () => waypoint.pos,
-  onClose: () => canvas.focus(),
-});
+await loading.stage('systems');
 const systems = new Systems({
   scene, campus, collision, labels: world.labels, waypoint, hud: $('hud'), input,
   onClose: () => canvas.focus(), name: () => localStorage.getItem('daiict-verse:name') || 'You',
 });
+systems.events.attach(people); // ?event=<id> forces a campus event
+const fullmap = new FullMap(campus, {
+  onWaypoint: (p) => waypoint.set(p),
+  getWaypoint: () => waypoint.pos,
+  onClose: () => canvas.focus(),
+  onTeleport: (d) => {
+    // Land on the doorstep facing the building, camera swung in behind you.
+    [player.x, player.z] = d.door;
+    player.heading = Math.atan2(-(d.center[0] - d.door[0]), -(d.center[1] - d.door[1]));
+    player.speed = 0;
+    player.turnRate = 0;
+    cam.yaw = player.heading;
+    input.keys.clear();
+    canvas.focus();
+  },
+});
+fullmap.setDestinations(buildDestinations(campus, systems.places));
 function openMap() {
   systems.onMapOpen();
-  fullmap.show(player.x, player.z);
+  fullmap.show();
   input.keys.clear(); // a held W must not keep walking behind the map
 }
 $('minimap-card').addEventListener('click', openMap);
 
-if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, renderer, animals, people, waypoint, fullmap, systems } });
+if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, collision, renderer, animals, people, waypoint, fullmap, systems } });
 
 const labels = new Labels($('labels'), world.labels);
 const radio = new Radio($('radio-slot'));
@@ -172,6 +206,7 @@ document.querySelectorAll<HTMLButtonElement>('.swatch').forEach((b) => {
     savedLook[b.dataset.look as keyof Look] = b.dataset.value!;
     scene.remove(character.root);
     character = makeCharacter(savedLook);
+    character.setVehicle(player.vehicle);
     scene.add(character.root);
   });
 });
@@ -193,15 +228,38 @@ $('entry-form').addEventListener('submit', (e) => {
   hud.hidden = false;
   systems.setWing((localStorage.getItem('daiict-verse:wing') || null) as WingId | null);
   systems.begin();
+  placeAtSpawn();
   playing = true;
   canvas.focus();
 });
 $('home').addEventListener('click', () => { playing = false; photo.hide(); systems.stop(); speech.clear(); fullmap.hide(); hud.hidden = true; welcome.hidden = false; });
-$('bike-btn').addEventListener('click', () => toggleBike());
-function toggleBike() {
-  player.riding = !player.riding;
-  character.bike.visible = player.riding;
-  $('bike-btn').classList.toggle('on', player.riding);
+$('bike-btn').addEventListener('click', () => setVehicle('cycle'));
+$('scooter-btn').addEventListener('click', () => setVehicle('scooter'));
+/** Hop on `v`, or off it if already riding it. */
+function setVehicle(v: Vehicle) {
+  const next: Vehicle = v === 'foot' || player.vehicle === v ? 'foot' : v;
+  if (next === player.vehicle) return;
+  player.vehicle = next;
+  player.riding = next !== 'foot';
+  // Mounting/dismounting isn't instant: carry a little momentum, never a vehicle's speed on foot.
+  player.speed = Math.min(player.speed, next === 'foot' ? MOVE.foot.walk : player.speed);
+  character.setVehicle(next);
+  $('bike-btn').classList.toggle('on', next === 'cycle');
+  $('scooter-btn').classList.toggle('on', next === 'scooter');
+}
+
+// Speedometer: km/h plus what you're on; only touches the DOM when the number changes.
+const SPEEDO_MODE: Record<Vehicle, string> = { foot: '🚶 Walking', cycle: '🚲 Cycle', scooter: '🛵 Scooter' };
+let speedoShown = -1, speedoMode = '';
+function updateSpeedo() {
+  const kmh = Math.round(player.speed * 3.6);
+  const mode = player.vehicle === 'foot' && player.speed > MOVE.foot.walk + 0.3 ? '🏃 Running' : player.speed < 0.2 && player.vehicle === 'foot' ? '🧍 Standing' : SPEEDO_MODE[player.vehicle];
+  if (kmh !== speedoShown) {
+    speedoShown = kmh;
+    $('speedo-val').textContent = String(kmh);
+    $('speedo').classList.toggle('fast', player.speed > MOVE[player.vehicle].walk + 0.5);
+  }
+  if (mode !== speedoMode) $('speedo-mode').textContent = speedoMode = mode;
 }
 
 addEventListener('resize', () => {
@@ -216,7 +274,7 @@ const camTarget = new THREE.Vector3();
 const desired = new THREE.Vector3();
 let skyTimer = 0;
 updateSky(istHour());
-$('loading').hidden = true;
+void loading.done();
 if (view) {
   welcome.hidden = true;
   hud.hidden = true;
@@ -231,6 +289,7 @@ renderer.setAnimationLoop(() => {
   for (const r of world.items.results.values()) r.update?.(dt, time);
   animals.update(dt, player, skyState, playing);
   people.update(dt, player, skyState, playing);
+  quality.update(dt, playing);
 
   if ((skyTimer -= dt) <= 0) {
     skyTimer = 30;
@@ -239,9 +298,11 @@ renderer.setAnimationLoop(() => {
     const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
     $('campus-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} IST`;
   }
+  weather.update(dt, time); // after the sky so rain/fog layer on top of day/night
 
   if (playing) {
-    if (input.tapped('KeyC')) toggleBike();
+    if (input.tapped('KeyC')) setVehicle('cycle');
+    if (input.tapped('KeyV')) setVehicle('scooter');
     if (input.tapped('KeyR')) radio.toggle();
     if (input.tapped('KeyP')) {
       if (photo.open) photo.hide();
@@ -258,31 +319,54 @@ renderer.setAnimationLoop(() => {
 
     const { x: ax, y: ay } = fullmap.open || photo.open || systems.blocking ? { x: 0, y: 0 } : input.axes();
     const sprint = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
-    const maxSpeed = (player.riding ? (sprint ? 11 : 8) : sprint ? 6 : 3.4) * systems.speedMult();
-    const moving = ax !== 0 || ay !== 0;
-    if (moving) {
+    const m = MOVE[player.vehicle];
+    const onFoot = player.vehicle === 'foot';
+    const throttle = Math.min(1, Math.hypot(ax, ay));
+    const maxSpeed = (sprint ? m.sprint : m.walk) * systems.speedMult();
+    const prevHeading = player.heading;
+    let target = 0;
+    if (throttle > 0) {
       // Camera-relative movement.
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
       const rx = -fz, rz = fx;
       const dx = fx * ay + rx * ax, dz = fz * ay + rz * ax;
-      const targetHeading = Math.atan2(-dx, -dz);
-      let diff = targetHeading - player.heading;
+      let diff = Math.atan2(-dx, -dz) - player.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      player.heading += diff * Math.min(1, dt * (player.riding ? 5 : 10));
-      player.speed = THREE.MathUtils.lerp(player.speed, maxSpeed * Math.min(1, Math.hypot(ax, ay)), dt * 6);
-    } else player.speed = THREE.MathUtils.lerp(player.speed, 0, dt * 8);
+      if (onFoot) {
+        // People pivot quickly, but a hard reversal at a run costs momentum.
+        player.heading += diff * Math.min(1, dt * m.turn);
+        target = maxSpeed * throttle * (Math.abs(diff) > 2 && player.speed > 4 ? 0.4 : 1);
+      } else {
+        // Two-wheelers steer with a limited turn rate (tighter when slow) and brake for U-turns.
+        const rate = m.turn * (0.55 + 0.45 / (1 + player.speed * 0.08));
+        player.heading += THREE.MathUtils.clamp(diff * 4, -rate, rate) * dt;
+        target = Math.abs(diff) > 1.9 ? Math.min(3, maxSpeed) : maxSpeed * throttle * (1 - Math.min(0.5, Math.abs(diff) * 0.3));
+      }
+    }
+    // Accelerate toward the target; brake harder than you speed up; vehicles coast when you let go.
+    const rate = throttle === 0 ? m.coast : target > player.speed ? m.accel * (onFoot ? 1 : 1 - 0.5 * player.speed / m.sprint) : m.brake;
+    player.speed = target > player.speed ? Math.min(target, player.speed + rate * dt) : Math.max(target, player.speed - rate * dt);
+    player.turnRate = THREE.MathUtils.lerp(player.turnRate, Math.atan2(Math.sin(player.heading - prevHeading), Math.cos(player.heading - prevHeading)) / Math.max(dt, 1e-4), Math.min(1, dt * 10));
 
-    const nx = player.x - Math.sin(player.heading) * player.speed * dt;
-    const nz = player.z - Math.cos(player.heading) * player.speed * dt;
-    [player.x, player.z] = collision.resolve(nx, nz, RADIUS);
+    // Sub-step so fast scooters can't tunnel through thin walls.
+    const travel = player.speed * dt;
+    const steps = Math.max(1, Math.ceil(travel / 0.25));
+    let px = player.x, pz = player.z;
+    for (let i = 0; i < steps; i++) {
+      [px, pz] = collision.resolve(px - Math.sin(player.heading) * travel / steps, pz - Math.cos(player.heading) * travel / steps, m.radius, true);
+    }
+    // Hitting something scrubs speed: you keep only what actually got you forward.
+    const moved = Math.hypot(px - player.x, pz - player.z);
+    if (travel > 0.001 && moved < travel * 0.6) player.speed *= Math.max(0.2, moved / travel);
+    player.x = px; player.z = pz;
   } else {
     // Welcome screen: slow orbit around the campus centre.
     cam.yaw += dt * 0.05;
   }
 
-  character.root.position.set(player.x, player.riding ? 0.25 : 0, player.z);
+  character.root.position.set(player.x, 0, player.z);
   character.root.rotation.y = player.heading;
-  character.animate(dt, player.speed, player.riding);
+  character.animate(dt, player.speed, playing ? player.turnRate : 0);
 
   if (view) {
     const c = view.box.getCenter(new THREE.Vector3()), size = view.box.getSize(new THREE.Vector3());
@@ -326,11 +410,13 @@ renderer.setAnimationLoop(() => {
   if (playing) {
     const here = nearestLabel(world.labels, player.x, player.z, 45);
     $('place').textContent = here ? here.name : 'DA-IICT campus';
-    if (fullmap.open) fullmap.draw(player, waypoint.pos, animals.dots());
+    if (fullmap.open) fullmap.draw(player, waypoint.pos);
     else minimap.draw(player.x, player.z, player.heading, waypoint.pos);
     minimap.updateDiscovered(dt, player.x, player.z);
-    systems.update(dt, player, skyState.hour);
+    Object.assign(sysPlayer, { x: player.x, z: player.z, riding: player.vehicle === 'cycle', scooter: player.vehicle === 'scooter' });
+    systems.update(dt, sysPlayer, skyState.hour);
     waypoint.update(player.x, player.z);
+    updateSpeedo();
     labels.update(camera, player.x, player.z);
     speech.update(dt, camera);
   } else labels.hide();

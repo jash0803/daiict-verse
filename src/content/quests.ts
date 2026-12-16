@@ -141,7 +141,7 @@ export const RACE_LINES = {
   countdown: ['3', '2', '1', 'GO!'],
   cancelled: 'Race cancelled.',
   falseStart: 'False start! Stay in the ring until GO.',
-  modeSwitch: 'Race cancelled: no switching between cycle and feet mid-race.',
+  modeSwitch: 'Race cancelled: no switching rides mid-race (and no scooters!).',
   timeout: 'Race timed out. Chai break?',
   newBest: 'New personal best!',
 };
@@ -164,6 +164,7 @@ export const ACHIEVEMENT_TEXT: Record<string, { name: string; desc: string; icon
   podium: { name: 'Podium', desc: 'Top any race leaderboard.', icon: '🏆' },
   wingPride: { name: 'Wing Pride', desc: 'Put your wing at #1 in the daily tally.', icon: '🚩' },
   alumni: { name: 'Alumni', desc: 'Reach the Alumni level.', icon: '🎓' },
+  festTee: { name: 'Fest Tee', desc: 'Attend Synapse at the OAT.', icon: '👕' },
 };
 
 export const TOASTS = {

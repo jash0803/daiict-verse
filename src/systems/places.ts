@@ -95,7 +95,7 @@ export class Places {
   }
 
   /** The footprint edge point facing the nearest footpath, pushed 2.5 m out: a believable "front door". */
-  private doorOf(ring: Ring, center: Vec2): Vec2 {
+  doorOf(ring: Ring, center: Vec2 = ringCentroid(ring)): Vec2 {
     let near: Vec2 = center, nd = Infinity;
     for (const path of this.campus.paths)
       for (let i = 1; i < path.points.length; i++) {
@@ -106,7 +106,7 @@ export class Places {
   }
 
   /** Closest point on `ring` to `toward`, pushed `out` metres away from the ring's centre. */
-  private edgePoint(ring: Ring, toward: Vec2, out = 0): Vec2 {
+  edgePoint(ring: Ring, toward: Vec2, out = 0): Vec2 {
     let best = { x: ring[0][0], z: ring[0][1], d2: Infinity };
     for (let i = 0; i < ring.length; i++) {
       const c = closestOnSegment(toward[0], toward[1], ring[i], ring[(i + 1) % ring.length]);

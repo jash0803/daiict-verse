@@ -31,6 +31,7 @@ export class Achievements {
       { id: 'podium', test: () => this.flags.has('podium'), xp: 100, rupees: 50 },
       { id: 'wingPride', test: () => !!d.wing && races.tally()[0]?.yours === true && d.tally.pts > 0, xp: 100, rupees: 50 },
       { id: 'alumni', test: () => d.xp >= LEVELS[LEVELS.length - 1].xp, xp: 0, rupees: 500 },
+      { id: 'festTee', test: () => !!d.quests.synapse?.done, xp: 50, rupees: 0 }, // D2 synapse; B2 gives the fest tee
     ];
     bus.on('raceFinish', ({ id, ms, par, rank }) => {
       if (id === 'bell' && ms <= par) this.flags.add('neverLate');

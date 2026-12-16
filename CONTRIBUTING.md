@@ -19,11 +19,14 @@ This guide covers:
 
 ## Where the project is going
 
-**The goal is a chill, multiplayer, walk-or-cycle sandbox of DA-IICT** that feels like campus to anyone who has lived there. There's no ending. You arrive as a Fresher at the Main Gate, find your hostel wing, make it to an LT on time, grab Maggi at Kaka's, and then roam freely, doing quests, racing friends, and hanging out.
+**The goal is a chill, walk-or-cycle sandbox of DA-IICT** that feels like campus to anyone who has lived there. There's no ending. You arrive as a Fresher at the Main Gate, find your hostel wing, make it to an LT on time, grab Maggi at Kaka's, and then roam freely, doing quests, racing, joining festivals, and hanging out.
+
+Most players will open it from a WhatsApp or Instagram link, so it's **phones first**. Sharing happens through screenshots and easter eggs people talk about, not through accounts or online play.
 
 Some principles guide the decisions:
 
-- **Runs anywhere.** It's a static site plus plain Three.js. It must stay playable on a mid-range phone. Every feature should be judged by its cost in draw calls and bundle size.
+- **Runs anywhere.** It's a static site plus plain Three.js. It must stay playable on a mid-range phone (target: 30 fps). Every feature should be judged by its cost in draw calls and bundle size.
+- **Static only.** No backend, accounts, multiplayer, server leaderboards or chat. The only network calls allowed are free, keyless, CORS-open public APIs (such as Open-Meteo for weather), and each one needs a silent offline fallback.
 - **Real campus, stylised look.** The layout comes from real OSM data, and the visuals are low-poly and warm. Accuracy matters more than detail.
 - **Insider humour.** The content should make a DA-IICT student smile: Hinglish and Gujarati lines, campus memes, and real places. It should never be mean-spirited or target real people.
 - **Original work.** We don't copy code, art, or text from other games.
@@ -37,9 +40,11 @@ Some principles guide the decisions:
 | 3. Collision | Circle-vs-polygon against footprints, plus raycast camera walls | Done |
 | 4. Landmarks and NPCs | Hand-built modules in `src/buildings/` (Main Gate, roads, water, academic blocks, LTs, hostels, Cafeteria and shops, SAC/OAT, sports); students and staff on the class-bell schedule; dogs, peacocks, squirrels and pigeons in `src/npc/` | Done (a final pass on the small leftover structures is still to come) |
 | 5. Systems | First-day quest chain and side quests, ₹ wallet, XP levels (Fresher → Alumni), shops, races with local leaderboards, hostel-wing tally, achievements, full map with waypoints, photo mode, saving | Done |
-| 6. Polish | Sounds and ambience, loading screen, mobile quality presets, live Gandhinagar weather | Up next |
-| 7. Events and minigames | Synapse at the OAT, Navratri garba on the Ground, Exam week, minigames, cosmetics | Planned |
-| 8. Multiplayer | Presence, name tags, chat, online count | Later |
+| 6. Polish | Loading screen, mobile quality presets and settings sheet, live Gandhinagar weather (done); sounds and ambience, photo frames with story export (next) | Mostly done |
+| 7. Festivals | Events engine (pick a fest from the Journal's 🎉 tab, HUD banner, map marker, NPC crowds) with stages for Synapse at the OAT, Navratri garba and Concours on the Ground | Done |
+| 8. Identity and minigames | Easter eggs, cosmetics and wardrobe, garba / cricket / penalty minigames, more festival stages | Planned |
+
+The detailed, up-to-date queue (with item sizes, owned files and status) is in **[docs/IDEAS.md](docs/IDEAS.md)**. Buildings are tracked in [docs/BUILDING_AGENTS.md](docs/BUILDING_AGENTS.md), and the game design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ---
 
@@ -53,7 +58,7 @@ You don't need to write Three.js to help.
 | An OSM mapper (or want to become one) | Add missing building names and heights on OpenStreetMap ([see below](#fixing-the-map-openstreetmap)) |
 | A writer | Write chatter for students, Kaka, the guard, and the strict professor, plus quest text |
 | A 3D or graphics person | Build signature landmarks from primitives, improve lighting and the sky, add water shaders |
-| A web developer | Build HUD features, quests, multiplayer, accessibility, and performance work |
+| A web developer | Build HUD features, quests, minigames, festival stages, accessibility, and performance work |
 | A tester | Play on your phone or laptop and file bugs with screenshots |
 
 ---
@@ -64,9 +69,11 @@ You don't need to write Three.js to help.
 - **Add building heights.** Only 22 of 52 buildings have `building:levels` set. If you know how many floors a building has, add the tag in OSM.
 - **Write NPC lines.** Short and funny lines with real campus flavour. See [Writing game content](#writing-game-content).
 - **Send photos of buildings that look wrong.** Many landmark details are guessed because no public photo exists. A phone photo of a facade, a name board or the Main Gate helps a lot.
-- **Add a settings panel.** Options for shadows on/off, pixel ratio, and mouse sensitivity, saved to `localStorage`.
-- **Add sounds.** Footsteps, the class bell, peacock calls, crickets at night. Use small CC0 files and credit them.
-- **Split the bundle.** The production build warns that the chunk is over 500 kB. Investigate code-splitting or a lighter loading path.
+- **Write loading tips.** One-line fresher tips for the loading screen go in `src/content/tips.ts`.
+- **Add a mouse-sensitivity slider** to the ⚙️ settings sheet (`src/ui/settings.ts`).
+- **Add sounds.** Footsteps, the class bell, peacock calls, crickets at night, rain (listen for the `verse:weather` event). Use small CC0 files and credit them (see [Adding audio](#adding-audio)).
+- **Build a stage for a festival that doesn't have one.** Exam week, i.Fest, Uttarayan and Holi only get bunting today. See [Adding a festival stage](#adding-a-festival-stage).
+- **Trim the main chunk.** The production build still warns that the main chunk is over 500 kB. Festival stages are already lazy-loaded; look for more that can be.
 
 Look for issues labelled **`good first issue`** and **`help wanted`**. If you start something, comment on the issue so two people don't do the same work.
 
@@ -92,6 +99,8 @@ npm run build          # must pass: runs tsc type-check + vite build
 Useful while developing:
 
 - `?hour=<0-24>` in the URL overrides the IST clock, so `?hour=20` shows night and `?hour=18` shows dusk.
+- `?weather=clear|rain|storm|fog`, `?event=<id>` (or `none`), `?quality=low|med|high|auto`, `?settings=1`, `?loading=hold` and `?animalSeed=<n>` force a state so you can test or screenshot it. The README lists them all.
+- `?stats=1` shows FPS, draw calls and triangle count. `npm run shoot -- <slug|osmId|campus>` renders a building headlessly and prints its budget.
 - `window.__verse` (dev only) exposes `player`, `cam` and `renderer`. For example, `__verse.player.x = 0` teleports you.
 - `src/data/campus.json` is committed, so **you don't need network access to OSM** to work on the game.
 
@@ -105,13 +114,20 @@ OpenStreetMap ──(Overpass API)──▶ scripts/fetch-osm.mjs ──▶ src/
                                                                    ▼
              src/world/campus.ts  (buildCampus) ──▶ merged meshes, solids, labels
                                                                    │
-src/player/input.ts ─▶ src/main.ts (game loop) ◀── src/world/collision.ts
-                              │
-                              ├─▶ src/buildings/  (hand-built landmark modules)
-                              ├─▶ src/npc/        (students, staff, animals)
-                              ├─▶ src/systems/    (quests, wallet, shops, races, achievements)
-                              └─▶ src/ui/         (minimap, full map, labels, photo, radio, HUD)
+index.html ─▶ src/ui/loading.ts ─▶ src/main.ts (game loop) ◀── src/world/collision.ts
+                                          │
+src/player/input.ts ──────────────────────┤
+                                          ├─▶ src/buildings/  (hand-built landmark modules)
+                                          ├─▶ src/npc/        (students, staff, animals)
+                                          ├─▶ src/world/weather.ts (live weather)
+                                          ├─▶ src/systems/    (quests, wallet, shops, races, achievements,
+                                          │                    festivals engine, quality presets)
+                                          │      └─▶ src/events/ (festival stages, lazy-loaded)
+                                          └─▶ src/ui/         (settings, minimap, full map, labels, photo,
+                                                               radio, event banner, HUD)
 ```
+
+**Startup.** `index.html` loads `src/ui/loading.ts` first, so the loading screen is up while the big main chunk (Three.js plus `campus.json`) downloads. It then imports `main.ts`, which reports its stages with `await loading.stage(...)` so the bar shows real progress.
 
 **Coordinates.** Everything is in metres in a local frame. The origin is the campus centroid, `x` points **east**, and `z` points **south**. `y` is up. The fetch script projects lat/lon into this frame.
 
@@ -134,7 +150,11 @@ npm run fetch-osm -- --refresh  # download fresh data from OSM
 
 **Collision (`src/world/collision.ts`).** There's no physics engine. The player is a circle, and `resolve(x, z, r)` pushes it out of any building footprint and keeps it inside the campus boundary. A uniform grid of 16 m cells makes lookups cheap.
 
-**Game loop (`src/main.ts`).** It handles input → camera-relative movement → collision → character animation → third-person camera (raycast against `cameraBlockers` so it doesn't clip into walls) → HUD → render. The day/night update runs every 30 seconds from IST time.
+**Game loop (`src/main.ts`).** It handles input → camera-relative movement (sub-stepped so the scooter can't tunnel through walls) → collision → character animation → third-person camera (raycast against `cameraBlockers` so it doesn't clip into walls) → HUD → render. The day/night update runs every 30 seconds from IST time, and `weather.ts` layers rain, fog and storm on top of that sky each frame.
+
+**Quality presets (`src/systems/quality.ts`).** Low, Medium and High set the pixel-ratio cap, shadows and shadow-map size, and the share of students, trees and animals that get built. Auto guesses a tier from the device and steps down if measured FPS stays low. The choice is saved per device in `localStorage`. If your feature adds many instances, respect the tier's share.
+
+**Festivals (`src/systems/events.ts`).** The player picks a fest in the Journal's 🎉 tab. While it's live, the engine shows the banner, marks the map, pulls part of the crowd there through `People.setCrowd`, and lazy-loads `src/events/<id>.ts` if one exists (otherwise it puts up bunting). Event definitions, dates and lines are in `src/content/events.ts`.
 
 ### Adding new systems
 
@@ -142,12 +162,27 @@ npm run fetch-osm -- --refresh  # download fresh data from OSM
 
 - `src/buildings/<slug>.ts`: a hand-built landmark. It exports an `ItemModule` (see `src/buildings/types.ts`), claims the OSM ids it replaces, and is registered in `src/buildings/index.ts`. Use the parts in `kit.ts` and the props in `props.ts`, and check it with `npm run shoot -- <slug>`. Budget: 15,000 triangles and 6 draw calls or fewer per item.
 - `src/npc/`: NPC agents and their state machines
-- `src/content/`: all NPC chatter, quest, shop and achievement text, kept separate from logic
+- `src/events/<id>.ts`: a festival stage (see below)
+- `src/content/`: all NPC chatter, quest, shop, achievement, festival and loading-tip text, kept separate from logic
 - `src/systems/`: quests, wallet, XP, shops, races, achievements. Systems talk to each other through the typed event bus in `src/systems/bus.ts`.
 - `src/ui/`: HUD panels and overlays
 - `src/world/overrides.ts`: corrections to OSM data that can't or shouldn't be made upstream (see below)
 
+Every feature should also add a **URL flag that forces its state** (like `?weather=rain` or `?event=navratri`) so it can be tested and screenshotted without waiting for the real conditions.
+
 If you're unsure where something goes, open an issue or a draft PR and ask.
+
+### Adding a festival stage
+
+1. Make sure the fest has an entry in `src/content/events.ts` (id, name, icon, colour, place, daily window, crowd size, lines).
+2. Create `src/events/<id>.ts` exporting `build(ctx: EventContext): EventStage | Promise<EventStage>` (types in `src/systems/events.ts`). The engine imports it only while the fest is live and disposes it when it ends, so it costs nothing the rest of the year.
+3. Use `ctx.spot` and `ctx.setCrowd` to place the crowd, and merge or instance everything. Budget: fewer than 10 draw calls and under 2 ms per frame while live.
+4. For minigame entry points, fire a cancelable `verse:minigame` window event (see `navratri.ts` and `concours.ts` for the contract) and show a fallback toast if nobody handles it.
+5. Test with `?event=<id>` (add `&hour=21` for night).
+
+### Adding audio
+
+Only ship small, royalty-free (CC0) files in `public/audio/`, under 150 KB each, as ogg or mp3. List every source in `public/audio/SOURCES.md`. Lazy-load audio, and duck it while the radio is playing.
 
 ---
 
@@ -200,6 +235,8 @@ NPC lines, quest text, and signs are a big part of what makes this feel like DA-
 - **Keep it kind.** Joke about situations (the 8 AM LT, the Cafeteria queue, Wi-Fi in the wings), not about real, identifiable people. Nothing casteist, communal, sexist, or otherwise hateful.
 - **Use real places.** Use the names as they appear on campus so players recognise them.
 - NPC chatter goes in `src/content/lines.ts`, grouped by speaker or mood. Quest, shop and achievement text goes in `src/content/quests.ts`.
+- Festival names, dates and crowd chatter go in `src/content/events.ts`. Loading-screen tips go in `src/content/tips.ts`, and any controls they mention must match the real key bindings.
+- Real-campus details that change (the events calendar, for example) are updated by hand in these files. A PR with the right dates is very welcome.
 
 Not a coder? Open an issue with the **Content idea** template and paste your lines. Someone will wire them in.
 
@@ -214,7 +251,9 @@ Not a coder? Open an issue with the **Content idea** template and paste your lin
   - Use cheap materials (`MeshLambertMaterial`, `MeshToonMaterial`). Avoid `MeshStandardMaterial` on large surfaces.
   - Don't allocate objects (such as `new Vector3()`) inside the game loop. Reuse scratch objects.
   - Test on a phone, or at least in Chrome DevTools' mobile emulation with CPU throttling.
-- **Determinism.** Procedural placement uses the seeded `mulberry32` RNG, not `Math.random()`, so the world looks the same for everyone. This will matter for multiplayer.
+- **Determinism.** Procedural world placement (trees, puddles) uses the seeded `mulberry32` RNG, not `Math.random()`, so the campus looks the same for everyone and bugs are easy to reproduce. Things that are random on purpose, like animal spots, should take a seed flag (`?animalSeed=<n>`).
+- **Lazy-load heavy things** with `import()`: festival stages, minigames, audio.
+- **Save data.** New fields in `SaveData` (`src/systems/save.ts`) must be optional so old saves still load. Per-device settings (like quality) go straight to `localStorage` instead.
 - **Units are metres, and the frame is x = east, z = south.** Note the axis in comments when it isn't obvious.
 - **Style.** Follow the existing code: 2-space indent, single quotes, semicolons, short focused modules, and comments that explain *why*. There's no linter or formatter config yet. If you'd like to add Prettier or ESLint, open an issue.
 - **Don't commit** `dist/`, `.cache/`, `node_modules/`, or secrets.

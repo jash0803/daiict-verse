@@ -4,20 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#3a2a20" />
-  <meta name="description" content="DA-IICT, live in your browser. Walk or cycle the mapped Gandhinagar campus: LTs, CEP, Cafeteria, Kaka's, the Lotus Pond. An unofficial campus playground." />
-  <title>DA-IICT Verse · an unofficial campus playground</title>
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="DA-IICT, live in your browser. Walk or cycle the mapped Gandhinagar campus: LTs, CEP, Cafeteria, Kaka's, the Lotus Pond. Open source, built by students." />
+  <title>DA-IICT Verse · the campus, in your browser</title>
+  <link rel="canonical" href="https://daiict-verse.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DA-IICT Verse" />
+  <meta property="og:url" content="https://daiict-verse.vercel.app/" />
+  <meta property="og:title" content="DA-IICT Verse · Your first day, again." />
+  <meta property="og:description" content="Walk or cycle the real DA-IICT campus in 3D, right in your browser. LTs, CEP, Cafeteria, Kaka's, the Lotus Pond. No sign-up." />
+  <meta property="og:image" content="https://daiict-verse.vercel.app/og.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="DA-IICT Verse: a 3D view of the DA-IICT Main Gate with the tagline 'Your first day, again.'" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="DA-IICT Verse · Your first day, again." />
+  <meta name="twitter:description" content="Walk or cycle the real DA-IICT campus in 3D, right in your browser. No sign-up." />
+  <meta name="twitter:image" content="https://daiict-verse.vercel.app/og.jpg" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,wght@0,600;1,600&display=swap" />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/ui/loading.css" />
 </head>
 <body>
   <canvas id="world" tabindex="0" aria-label="Interactive 3D DA-IICT campus. Use W A S D to move and drag to look around."></canvas>
   <div id="labels" aria-hidden="true"></div>
-  <div id="loading" role="status"><span>DA-IICT</span><p>Unlocking the main gate…</p></div>
+  <div id="loading" role="status" aria-live="polite"><div class="ld-card"><div class="ld-logo"><span class="ld-mark">D</span><span class="ld-word">DA-IICT <b>VERSE</b></span></div><div class="ld-bar"><i class="ld-fill"></i></div><div class="ld-meta"><span class="ld-label">Downloading the campus</span><span class="ld-pct"></span></div><p class="ld-tip">Kem cho, fresher! Find your wing before the bell.</p></div></div>
 
   <section id="welcome" aria-label="Welcome to DA-IICT Verse">
-    <header class="brand"><span class="brand-mark">D</span><span>DA-IICT VERSE<small>AN UNOFFICIAL CAMPUS PLAYGROUND</small></span></header>
+    <header class="welcome-top">
+      <div class="brand"><span class="brand-mark">D</span><span>DA-IICT VERSE<small>THE CAMPUS, IN YOUR BROWSER</small></span></div>
+      <a class="gh-link" href="https://github.com/jash0803/daiict-verse" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Contribute</span><span class="gh-long">&nbsp;on GitHub</span></a>
+    </header>
     <div class="welcome-copy">
       <div class="eyebrow"><span class="line"></span> DA-IICT · GANDHINAGAR</div>
       <h1>Your first day,<br><em>again.</em></h1>
@@ -26,31 +46,17 @@
         <label for="name">WHAT SHOULD WE CALL YOU, FRESHER?</label>
         <input id="name" maxlength="24" autocomplete="given-name" placeholder="Your name, or just wander in" />
         <div class="look-picker" aria-label="Customise your character">
-          <span class="look-title">SHIRT</span>
-          <button type="button" class="swatch" data-look="shirt" data-value="#2f6fa8" aria-label="blue shirt"></button>
-          <button type="button" class="swatch" data-look="shirt" data-value="#c23b32" aria-label="red shirt"></button>
-          <button type="button" class="swatch" data-look="shirt" data-value="#e8e0cf" aria-label="white shirt"></button>
-          <button type="button" class="swatch" data-look="shirt" data-value="#3d7a5a" aria-label="green shirt"></button>
-          <button type="button" class="swatch" data-look="shirt" data-value="#d8a33a" aria-label="mustard shirt"></button>
-          <button type="button" class="swatch" data-look="shirt" data-value="#24323c" aria-label="black shirt"></button>
-          <span class="look-title">SKIN</span>
-          <button type="button" class="swatch" data-look="skin" data-value="#e0b48f" aria-label="light skin"></button>
-          <button type="button" class="swatch" data-look="skin" data-value="#c99b77" aria-label="medium skin"></button>
-          <button type="button" class="swatch" data-look="skin" data-value="#a8754f" aria-label="tan skin"></button>
-          <button type="button" class="swatch" data-look="skin" data-value="#6e4630" aria-label="dark skin"></button>
-          <span class="look-title">PANTS</span>
-          <button type="button" class="swatch" data-look="pants" data-value="#1f2a38" aria-label="navy pants"></button>
-          <button type="button" class="swatch" data-look="pants" data-value="#3c3c3c" aria-label="grey pants"></button>
-          <button type="button" class="swatch" data-look="pants" data-value="#6b5a45" aria-label="khaki pants"></button>
-          <button type="button" class="swatch" data-look="pants" data-value="#2c3e66" aria-label="denim pants"></button>
+          <div class="look-row"><span class="look-title">SHIRT</span><button type="button" class="swatch" data-look="shirt" data-value="#2f6fa8" aria-label="blue shirt"></button><button type="button" class="swatch" data-look="shirt" data-value="#c23b32" aria-label="red shirt"></button><button type="button" class="swatch" data-look="shirt" data-value="#e8e0cf" aria-label="white shirt"></button><button type="button" class="swatch" data-look="shirt" data-value="#3d7a5a" aria-label="green shirt"></button><button type="button" class="swatch" data-look="shirt" data-value="#d8a33a" aria-label="mustard shirt"></button><button type="button" class="swatch" data-look="shirt" data-value="#24323c" aria-label="black shirt"></button></div>
+          <div class="look-row"><span class="look-title">SKIN</span><button type="button" class="swatch" data-look="skin" data-value="#e0b48f" aria-label="light skin"></button><button type="button" class="swatch" data-look="skin" data-value="#c99b77" aria-label="medium skin"></button><button type="button" class="swatch" data-look="skin" data-value="#a8754f" aria-label="tan skin"></button><button type="button" class="swatch" data-look="skin" data-value="#6e4630" aria-label="dark skin"></button></div>
+          <div class="look-row"><span class="look-title">PANTS</span><button type="button" class="swatch" data-look="pants" data-value="#1f2a38" aria-label="navy pants"></button><button type="button" class="swatch" data-look="pants" data-value="#3c3c3c" aria-label="grey pants"></button><button type="button" class="swatch" data-look="pants" data-value="#6b5a45" aria-label="khaki pants"></button><button type="button" class="swatch" data-look="pants" data-value="#2c3e66" aria-label="denim pants"></button></div>
         </div>
-        <label>YOUR HOSTEL WING</label>
+        <label class="wing-label">YOUR HOSTEL WING</label>
         <div class="wing-picker" aria-label="Pick your hostel wing"><button type="button" class="wing" data-wing="A">A</button><button type="button" class="wing" data-wing="B">B</button><button type="button" class="wing" data-wing="C">C</button><button type="button" class="wing" data-wing="D">D</button><button type="button" class="wing" data-wing="E">E</button><button type="button" class="wing" data-wing="F">F</button><button type="button" class="wing" data-wing="G">G</button><button type="button" class="wing" data-wing="H">H</button><button type="button" class="wing" data-wing="LM">L&amp;M</button><button type="button" class="wing" data-wing="HORW">HoR W</button></div>
         <div class="entry-actions"><button class="primary" type="submit">Enter campus <span class="key">↵</span></button></div>
       </form>
       <div class="intro-note">Real IST day &amp; night. No sign-up needed.</div>
     </div>
-    <footer class="welcome-footer"><span>Map data © OpenStreetMap contributors</span><span>EXPLORE DA-IICT · AT YOUR OWN PACE</span></footer>
+    <footer class="welcome-footer"><span>Map data © OpenStreetMap contributors</span><span>FAN-MADE · NOT AFFILIATED WITH DA-IICT</span></footer>
   </section>
 
   <main id="hud" hidden>
@@ -61,18 +67,23 @@
         <div class="clock"><span id="campus-clock">--:-- IST</span></div>
       </div>
     </div>
-    <div class="place-card"><small>YOU'RE NEAR</small><strong id="place">DA-IICT campus</strong></div>
+    <div class="bottom-left">
+      <div id="speedo" class="speedo" aria-live="off"><strong id="speedo-val">0</strong><small>km/h</small><span id="speedo-mode">🚶 Walking</span></div>
+      <div class="place-card"><small>YOU'RE NEAR</small><strong id="place">DA-IICT campus</strong></div>
+    </div>
     <div id="minimap-card">
       <canvas id="minimap" aria-label="Campus minimap"></canvas>
       <span class="mm-north">N ↑</span>
       <button id="minimap-open" class="mm-foot" type="button">Explore the map <kbd>M</kbd></button>
     </div>
     <div id="discovered">0 / 0 places discovered</div>
-    <button id="bike-btn" class="bike" title="Hop on the cycle (C)">🚲 <span>Cycle</span> <kbd>C</kbd></button>
-    <div class="help">WASD / arrows to move · Shift to run · drag to look · scroll to zoom · M for map · E to interact · J for journal · P for photo</div>
+    <div class="rides">
+      <button id="bike-btn" class="bike" title="Hop on the cycle (C)">🚲 <span>Cycle</span> <kbd>C</kbd></button>
+      <button id="scooter-btn" class="bike" title="Ride the scooter (V)">🛵 <span>Scooter</span> <kbd>V</kbd></button>
+    </div>
   </main>
   <div id="stick" hidden><div id="knob"></div></div>
 
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/ui/loading.ts"></script>
 </body>
 </html>

@@ -6,6 +6,8 @@ export interface JournalData {
   races: { id: string; name: string; blurb: string; par: Record<'walk' | 'cycle', string>; boards: Record<'walk' | 'cycle', { name: string; time: string; you: boolean }[]> }[];
   tally: { name: string; pts: number; yours: boolean }[];
   summary: string;
+  /** Festivals the player can start from the 🎉 tab. */
+  fests?: { id: string; name: string; icon: string; blurb: string; live: boolean }[];
 }
 export interface ShopView {
   name: string;
@@ -14,7 +16,7 @@ export interface ShopView {
   items: { id: string; name: string; price: number; blurb: string; perk?: string }[];
 }
 
-type Tab = 'quests' | 'achievements' | 'races' | 'tally';
+type Tab = 'quests' | 'fests' | 'achievements' | 'races' | 'tally';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** DOM for the Phase 5 systems: status chip, quest tracker, toasts, E prompt, race timer, shop and journal. */
@@ -32,6 +34,7 @@ export class SystemsHud {
   private tab: Tab = 'quests';
   private journalData: (() => JournalData) | null = null;
   private onTrack: ((id: string) => void) | null = null;
+  private onFest: ((id: string | null) => void) | null = null;
   private last = new Map<HTMLElement, string>();
 
   constructor(host: HTMLElement, private onClose: () => void) {
@@ -80,9 +83,10 @@ export class SystemsHud {
   }
 
   setStatus(level: string, progress: number, xpText: string, rupees: number) {
-    this.setHtml(this.status, `<div class="sys-level"><strong>${esc(level)}</strong><span>${esc(xpText)}</span></div>
+    this.setHtml(this.status, `<strong class="sys-level">${esc(level)}</strong>
+      <div class="sys-rupees">₹${rupees}</div>
       <div class="sys-xpbar"><i style="width:${Math.round(progress * 100)}%"></i></div>
-      <div class="sys-rupees">₹${rupees}</div>`);
+      <span class="sys-xp">${esc(xpText)}</span>`);
   }
 
   setTracker(t: { title: string; step: string; extra?: string } | null) {
@@ -139,6 +143,9 @@ export class SystemsHud {
     this.shop.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => b.classList.toggle('poor', prices[b.dataset.buy!] > rupees));
   }
 
+  /** Called with a festival id (or null to stop) from the Journal's Festivals tab. */
+  setFestHandler(fn: (id: string | null) => void) { this.onFest = fn; }
+
   setJournalSource(data: () => JournalData, onTrack: (id: string) => void) {
     this.journalData = data;
     this.onTrack = onTrack;
@@ -161,12 +168,17 @@ export class SystemsHud {
   private renderJournal() {
     const d = this.journalData?.();
     if (!d) return;
-    const tabs: [Tab, string][] = [['quests', 'Quests'], ['achievements', `Achievements ${d.achievements.filter((a) => a.unlocked).length}/${d.achievements.length}`], ['races', 'Races'], ['tally', 'Wing tally']];
+    const tabs: [Tab, string][] = [['quests', 'Quests'], ['fests', '🎉 Festivals'], ['achievements', `Achievements ${d.achievements.filter((a) => a.unlocked).length}/${d.achievements.length}`], ['races', 'Races'], ['tally', 'Wing tally']];
     let body = '';
     if (this.tab === 'quests') {
       body = d.quests.length ? `<ul class="sys-quests">${d.quests.map((q) => `<li class="${q.done ? 'done' : ''}">
         <div><strong>${q.done ? '✓ ' : ''}${esc(q.title)}${q.daily ? ' <span class="pill">DAILY</span>' : ''}</strong><span>${esc(q.blurb)}</span>${q.done ? '' : `<em>→ ${esc(q.step)}</em>`}</div>
         ${q.done ? (q.daily ? '<small>Back tomorrow</small>' : '') : `<button data-track="${q.id}" class="${q.tracked ? 'on' : ''}">${q.tracked ? 'Tracking' : 'Track'}</button>`}</li>`).join('')}</ul>` : '<p>No quests.</p>';
+    } else if (this.tab === 'fests') {
+      const f = d.fests ?? [], none = !f.some((x) => x.live);
+      body = `<p>Pick a fest and campus dresses up for it. A waypoint shows you where.</p><ul class="sys-quests">
+        <li><span class="ico" style="font-size:22px;width:30px;text-align:center;opacity:1;flex:none">🚫</span><div><strong>No festival</strong><span>A regular day on campus.</span></div><button data-fest="" class="${none ? 'on' : ''}">${none ? 'On' : 'Stop'}</button></li>
+        ${f.map((x) => `<li><span class="ico" style="font-size:22px;width:30px;text-align:center;opacity:1;flex:none">${x.icon}</span><div><strong>${esc(x.name)}</strong><span>${esc(x.blurb)}</span></div><button data-fest="${x.id}" class="${x.live ? 'on' : ''}">${x.live ? 'Live' : 'Start'}</button></li>`).join('')}</ul>`;
     } else if (this.tab === 'achievements') {
       body = `<ul class="sys-ach">${d.achievements.map((a) => `<li class="${a.unlocked ? 'on' : ''}"><span class="ico">${a.unlocked ? a.icon : '🔒'}</span><div><strong>${esc(a.name)}</strong><span>${esc(a.desc)}</span></div></li>`).join('')}</ul>`;
     } else if (this.tab === 'races') {
@@ -181,6 +193,7 @@ export class SystemsHud {
       <nav class="sys-tabs">${tabs.map(([t, l]) => `<button data-tab="${t}" class="${t === this.tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</nav><div class="sys-body">${body}</div></div>`;
     this.journal.querySelector('.sys-x')!.addEventListener('click', () => this.closeModals());
     this.journal.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab as Tab; this.renderJournal(); }));
+    this.journal.querySelectorAll<HTMLButtonElement>('[data-fest]').forEach((b) => b.addEventListener('click', () => { this.onFest?.(b.dataset.fest || null); this.renderJournal(); }));
     this.journal.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((b) => b.addEventListener('click', () => { this.onTrack?.(b.dataset.track!); this.renderJournal(); }));
   }
 }

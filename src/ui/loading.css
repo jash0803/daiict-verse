@@ -1,0 +1,62 @@
+/* Loading screen (feature A2). Linked from index.html's <head> so the first paint is already styled. */
+#loading {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 80% at 50% 38%, #3a2a20 0%, #2b211b 55%, #1d1612 100%);
+  color: #f6efe2; font-family: 'DM Sans', system-ui, sans-serif; text-align: center;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+#loading.out { opacity: 0; visibility: hidden; pointer-events: none; }
+#loading .ld-card { width: min(340px, 100%); display: grid; justify-items: center; gap: 18px; }
+
+/* Logo: brick tile + wordmark. The tile "breathes" with a transform animation, which keeps moving on the
+   compositor even while main.ts is busy building the campus. */
+#loading .ld-logo { display: grid; justify-items: center; gap: 14px; }
+#loading .ld-mark {
+  width: 76px; height: 76px; display: grid; place-items: center; border-radius: 20px; background: #a8553a;
+  font: italic 600 44px/1 Fraunces, Georgia, serif; color: #f6efe2;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+  animation: ld-breathe 2.4s ease-in-out infinite;
+}
+#loading .ld-word { font-weight: 700; font-size: 15px; letter-spacing: 0.22em; }
+#loading .ld-word b { color: #f0b48a; font-weight: 700; }
+
+#loading .ld-bar {
+  position: relative; width: 100%; height: 6px; margin-top: 10px; border-radius: 99px; overflow: hidden;
+  background: rgba(246, 239, 226, 0.14);
+}
+#loading .ld-fill {
+  position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(0);
+  background: linear-gradient(90deg, #a8553a, #f0b48a); transition: transform 0.35s ease-out;
+}
+#loading .ld-bar::after { /* shimmer, also compositor-only */
+  content: ''; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: ld-shimmer 1.4s linear infinite;
+}
+#loading .ld-meta {
+  width: 100%; display: flex; justify-content: space-between; gap: 12px; margin-top: -8px;
+  font-size: 12px; letter-spacing: 0.04em; opacity: 0.75; min-height: 1.3em; text-align: left;
+}
+#loading .ld-pct { font-variant-numeric: tabular-nums; }
+#loading .ld-tip {
+  margin: 10px 0 0; min-height: 3.2em; font: italic 500 15px/1.45 Fraunces, Georgia, serif; opacity: 0.92;
+  transition: opacity 0.25s ease;
+}
+#loading .ld-tip::before { content: 'Fresher tip'; display: block; margin-bottom: 6px; font: 700 10px 'DM Sans', system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.55; font-style: normal; }
+#loading .ld-tip.swap { opacity: 0; }
+
+#loading.ld-error .ld-bar::after, #loading.ld-error .ld-mark { animation: none; }
+#loading.ld-error .ld-fill { background: #c23b32; }
+#loading.ld-error .ld-tip::before { content: none; }
+#loading .ld-retry {
+  padding: 12px 22px; border: 0; border-radius: 99px; background: #f6efe2; color: #2b211b;
+  font: 700 14px 'DM Sans', system-ui, sans-serif; cursor: pointer;
+}
+
+@keyframes ld-breathe { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.06) rotate(3deg); } }
+@keyframes ld-shimmer { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) {
+  #loading .ld-mark, #loading .ld-bar::after { animation: none; }
+}
+@media (min-width: 700px) { #loading .ld-card { width: 380px; } #loading .ld-tip { font-size: 16px; } }
