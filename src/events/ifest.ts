@@ -15,7 +15,10 @@
  * src/world/campus.ts, so no canopy pokes into a tree crown and nothing sits on a path. If the tree scatter or the
  * paths change, re-check them.
  *
- * Draw calls: 4 (solid frames, fabric, text atlas, robot). Nothing is built while i.Fest isn't live.
+ * Plus the shared Ground stage (src/events/shared/ground-stage.ts: south goal, in front of SAC1; owner's call
+ * 2026-12-17) in i.Fest blue: a talk set with a podium, two chairs and a coffee table, an LED screen and a banner.
+ *
+ * Draw calls: 5 (solid frames + stage, fabric, text atlas, robot, stage screen). Nothing is built while i.Fest isn't live.
  * Debug: `?event=ifest` (engine flag) forces the fest; `?ifest=cep` / `?ifest=lab` (dev only) walk you to either end
  * of the stall walk; `?ifest=reset` forgets which stalls you've visited.
  */
@@ -25,6 +28,8 @@ import { QUESTS } from '../systems/quests';
 import { load } from '../systems/save';
 import type { EventContext, EventStage } from '../systems/events';
 import type { Vec2 } from '../world/geo';
+import { STAGE, groundStage, stageShell } from './shared/ground-stage';
+import { STALL_THEMES, groundStalls } from './shared/ground-stalls';
 
 // ---------------------------------------------------------------- text (Hinglish, same tone as lines.ts)
 // Club names and stall themes are UNVERIFIED guesses (see docs/IDEAS.md, "Fests and clubs").
@@ -265,6 +270,27 @@ export function build(ctx: EventContext): EventStage {
     text.push(quad(4.0, 1.0, UV(R.arch), a.at[0] - dx * 0.03, 4.05, a.at[1] - dz * 0.03, yaw + Math.PI));
   }
 
+  // ---- the shared Ground stage, i.Fest decoration (a talk set)
+  const groundRing = ctx.places.get('ground')?.ring;
+  const pose = groundRing ? groundStage(groundRing) : null;
+  // Tech demo stalls next to the talk stage: the shared Ground stalls on the west touchline, i.Fest theme (+3 draw calls).
+  const stalls = groundRing ? groundStalls(ctx.scene, groundRing, STALL_THEMES.ifest) : null;
+  if (pose) {
+    const H = STAGE.deck, D = STAGE.depth;
+    const toW = (g: THREE.BufferGeometry) => g.rotateY(pose.yaw).translate(pose.x, 0, pose.z);
+    for (const g of stageShell({ carpet: '#1b3a6b', skirt: '#0e1626', trim: '#4dabf7', truss: COL.truss })) {
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2)); // match paint()
+      solid.push(toW(g));
+    }
+    solid.push(toW(paint(box(0.7, 1.1, 0.5, 5.2, H + 0.55, 1.6), '#1c7ed6')), toW(paint(box(0.8, 0.06, 0.6, 5.2, H + 1.13, 1.6), COL.dark)));
+    solid.push(toW(paint(box(0.34, 0.02, 0.24, 5.2, H + 1.17, 1.55), '#8d939b')));
+    for (const sx of [-1, 1]) {
+      solid.push(toW(paint(box(0.75, 0.45, 0.7, sx * 1.4, H + 0.22, 0.4), '#f8f9fa')), toW(paint(box(0.75, 0.6, 0.15, sx * 1.4, H + 0.7, 0.05), '#f8f9fa')));
+    }
+    solid.push(toW(paint(new THREE.CylinderGeometry(0.4, 0.4, 0.4, 14).translate(0, H + 0.2, 0.6), COL.dark)));
+    void D;
+  }
+
   // ---- meshes
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = ATLAS;
@@ -294,6 +320,12 @@ export function build(ctx: EventContext): EventStage {
   const group = new THREE.Group();
   group.name = 'event-ifest';
   group.add(solidMesh, fabricMesh, textMesh, robot);
+  const stageScreen = pose ? stageScreenMesh() : null;
+  if (pose && stageScreen) {
+    stageScreen.rotation.y = pose.yaw;
+    stageScreen.position.set(pose.x, 0, pose.z);
+    group.add(stageScreen);
+  }
   ctx.scene.add(group);
 
   ctx.setCrowd(CROWD, 5, ctx.def.crowd.share);
@@ -374,6 +406,7 @@ export function build(ctx: EventContext): EventStage {
 
   return {
     update(_dt, time, player) {
+      stalls?.update(ctx.night());
       for (; pending > 0; pending--) markNearest(player.x, player.z);
       if (finished) { finished = false; ctx.toast(TEXT.done, '💻'); }
       if (robot.visible) {
@@ -391,13 +424,50 @@ export function build(ctx: EventContext): EventStage {
     },
     dispose() {
       ctx.scene.remove(group);
+      stalls?.dispose();
       for (const m of [solidMesh, fabricMesh, textMesh, robot]) m.geometry.dispose();
       for (const m of [solidMat, fabricMat, textMat, robotMat]) m.dispose();
       tex.dispose();
+      if (stageScreen) { stageScreen.geometry.dispose(); (stageScreen.material as THREE.MeshBasicMaterial).map?.dispose(); (stageScreen.material as THREE.MeshBasicMaterial).dispose(); }
       for (const id of ids) ctx.places.all.delete(id);
       const i = QUESTS.indexOf(quest);
       if (i >= 0) QUESTS.splice(i, 1);
       onQuest = null;
     },
   };
+}
+
+// ---------------------------------------------------------------- Ground stage screen + banner (1 draw call)
+// The talk name is real: "i.Fest '25 – Open Box with Jay Vasavada" (https://events.vtools.ieee.org/m/523078).
+const STAGE_TEXT = { title: 'i.FEST', sub: 'THE TECH FEST OF DA-IICT', talk: "OPEN BOX · JAY VASAVADA (i.Fest '25)", banner: 'i.FEST  ·  TALKS  ·  DEMOS  ·  HACKOUT' };
+function stageScreenMesh(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const g = c.getContext('2d')!;
+  // screen: 1024 × 400
+  const grd = g.createLinearGradient(0, 0, 1024, 400);
+  grd.addColorStop(0, '#0b1a3a'); grd.addColorStop(1, '#122b5c');
+  g.fillStyle = grd; g.fillRect(0, 0, 1024, 400);
+  g.strokeStyle = 'rgba(77,171,247,0.35)'; g.lineWidth = 2;
+  for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(0, 30 + i * 26); g.lineTo(140 + (i % 4) * 40, 30 + i * 26); g.lineTo(170 + (i % 4) * 40, 50 + i * 26); g.stroke(); } // circuit traces
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 150px system-ui, sans-serif'; g.fillText(STAGE_TEXT.title, 560, 150);
+  g.font = '700 34px system-ui, sans-serif'; g.fillStyle = '#74c0fc'; g.fillText(STAGE_TEXT.sub, 560, 255);
+  g.font = '600 30px system-ui, sans-serif'; g.fillStyle = '#e7f5ff'; g.fillText(STAGE_TEXT.talk, 560, 330);
+  // banner: 1024 × 96 at y 416
+  g.fillStyle = '#1c7ed6'; g.fillRect(0, 416, 1024, 96);
+  g.fillStyle = '#fff'; g.font = '900 50px system-ui, sans-serif'; g.fillText(STAGE_TEXT.banner, 512, 466, 990);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const part = (w: number, h: number, v0: number, v1: number, x: number, y: number, z: number) => {
+    const p = new THREE.PlaneGeometry(w, h), uv = p.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (v0 + (1 - uv.getY(i)) * (v1 - v0)) / 512);
+    return p.translate(x, y, z);
+  };
+  const geo = mergeGeometries([
+    part(8, 8 * (400 / 1024), 0, 400, 0, STAGE.deck + 3.1, -STAGE.depth / 2 + 0.2),
+    part(12, 12 * (96 / 1024), 416, 512, 0, STAGE.barY - 0.75, STAGE.barZ + 0.2),
+  ])!;
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
 }

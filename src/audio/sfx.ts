@@ -10,6 +10,30 @@
 export type Surface = 'path' | 'road' | 'grass' | 'gravel' | 'wet';
 /** Target loudness 0..1 per ambient layer. */
 export interface Layers { crickets: number; chatter: number; rain: number; wind: number }
+/** What the player is riding this frame, for the continuous ride sounds. */
+export interface RideState {
+  vehicle: 'foot' | 'cycle' | 'scooter';
+  speed: number; // m/s
+  accel: number; // m/s², smoothed: > 0 pedalling / throttle, < 0 coasting or braking
+  surface: Surface;
+}
+
+/** Tyre-roll band per surface: [filter, centre Hz, Q, loudness]. */
+const ROLL: Record<Surface, [BiquadFilterType, number, number, number]> = {
+  road: ['bandpass', 520, 0.7, 0.8],
+  path: ['bandpass', 950, 0.9, 1],
+  grass: ['highpass', 2200, 0.6, 0.7],
+  gravel: ['bandpass', 3200, 1.4, 1.5],
+  wet: ['bandpass', 2600, 0.8, 1.3],
+};
+
+interface RideNodes {
+  roll: BiquadFilterNode; rollG: GainNode;
+  wind: GainNode;
+  ratchet: OscillatorNode; ratchetG: GainNode;
+  chain: GainNode;
+  engine: GainNode; fire: OscillatorNode; sub: OscillatorNode; putt: OscillatorNode; tone: BiquadFilterNode;
+}
 
 type AC = typeof AudioContext;
 
@@ -23,6 +47,10 @@ export class Sfx {
   private chatterBands: BiquadFilterNode[] = [];
   private chatterAmps: GainNode[] = [];
   private chatterNext = 0;
+  private rideNodes: RideNodes | null = null;
+  private rideVehicle: RideState['vehicle'] = 'foot';
+  private squealAt = 0;
+  private startingUntil = 0;
 
   constructor() {
     const C: AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: AC }).webkitAudioContext;
@@ -183,6 +211,122 @@ export class Sfx {
     lfo.connect(amt);
     lfo.start();
     src.connect(band).connect(this.gain(0.35, this.layer.wind));
+  }
+
+  // ------------------------------------------------------------------ riding
+  /**
+   * Continuous ride sounds; call every frame (cheap: a handful of param ramps).
+   * Cycle: tyre roll by surface, wind at speed, chain whirr while pedalling, freewheel tick when coasting,
+   * a brake squeal on hard stops. Scooter: a single-cylinder putt whose pitch follows speed and throttle,
+   * a starter crank when you hop on, plus the same tyre roll and wind.
+   */
+  ride(r: RideState) {
+    const ctx = this.ctx, t = ctx.currentTime, n = this.rideNodes ?? (this.rideNodes = this.buildRide());
+    const cycle = r.vehicle === 'cycle', scooter = r.vehicle === 'scooter';
+    const v = Math.max(0, r.speed);
+    const set = (p: AudioParam, val: number, tc = 0.08) => p.setTargetAtTime(val, t, tc);
+
+    if (r.vehicle !== this.rideVehicle) {
+      if (scooter) this.kickStart(n);
+      if (this.rideVehicle === 'scooter') set(n.engine.gain, 0, 0.15); // key off: the engine dies away
+      this.rideVehicle = r.vehicle;
+    }
+
+    const [type, freq, q, loud] = ROLL[r.surface];
+    if (n.roll.type !== type) n.roll.type = type;
+    set(n.roll.frequency, freq * (0.8 + Math.min(1, v / 12) * 0.5));
+    n.roll.Q.value = q;
+    set(n.rollG.gain, r.vehicle === 'foot' ? 0 : Math.min(1, v / 10) * 0.16 * loud * (scooter ? 0.8 : 1));
+    set(n.wind.gain, r.vehicle === 'foot' ? 0 : Math.pow(Math.min(1, v / 22), 2) * 0.35);
+
+    // Cycle drivetrain: whirr while pushing the pedals, rapid pawl ticks while freewheeling.
+    const pedalling = cycle && v > 0.6 && r.accel > -0.4;
+    const coasting = cycle && v > 1 && r.accel <= -0.4;
+    set(n.chain.gain, pedalling ? Math.min(1, v / 9) * 0.05 : 0, 0.12);
+    set(n.ratchet.frequency, Math.max(4, v * 9));
+    set(n.ratchetG.gain, coasting ? Math.min(1, v / 6) * 0.06 : 0, 0.06);
+    if (cycle && r.accel < -5 && v > 2.5 && t > this.squealAt) { this.squealAt = t + 1.5; this.brakeSqueal(Math.min(1, v / 9)); }
+
+    if (scooter) {
+      // CVT scooter: revs jump with throttle, then climb slowly with road speed. ~1500 rpm idle → ~7000 rpm.
+      const throttle = Math.max(0, Math.min(1, r.accel / 4));
+      const fire = 13 + Math.min(1, v / 21) * 30 + throttle * 14;
+      if (t > this.startingUntil) {
+        set(n.fire.frequency, fire, 0.12);
+        set(n.sub.frequency, fire / 2, 0.12);
+        set(n.putt.frequency, fire, 0.12);
+        set(n.tone.frequency, 280 + throttle * 700 + v * 25, 0.1);
+      }
+      if (t > this.startingUntil) set(n.engine.gain, 0.1 + throttle * 0.06 + Math.min(1, v / 21) * 0.05, 0.1);
+    }
+  }
+
+  private buildRide(): RideNodes {
+    const ctx = this.ctx;
+    const roll = this.filter('bandpass', 900, 0.9), rollG = this.gain(0, this.fx);
+    this.noise(true).connect(roll).connect(rollG);
+    const wind = this.gain(0, this.fx);
+    this.noise(true).connect(this.filter('lowpass', 650, 0.5)).connect(wind);
+    // Freewheel: bright clicks gated by a square wave at the pawl rate (like the crickets).
+    const ratchetG = this.gain(0, this.fx);
+    const gate = ctx.createGain(); gate.gain.value = 0;
+    const ratchet = ctx.createOscillator(); ratchet.type = 'square'; ratchet.frequency.value = 30;
+    ratchet.connect(this.gain(0.5, gate.gain));
+    this.noise(true).connect(this.filter('bandpass', 4200, 3)).connect(gate).connect(ratchetG);
+    const chain = this.gain(0, this.fx);
+    this.noise(true).connect(this.filter('bandpass', 2800, 5)).connect(chain);
+    // Engine: sawtooth at the firing rate + a sub-octave, chopped into "putts", through a throaty lowpass.
+    const engine = this.gain(0, this.fx);
+    const tone = this.filter('lowpass', 400, 2);
+    const chop = ctx.createGain(); chop.gain.value = 0.55;
+    const putt = ctx.createOscillator(); putt.type = 'square'; putt.frequency.value = 13;
+    putt.connect(this.gain(0.45, chop.gain));
+    const fire = ctx.createOscillator(); fire.type = 'sawtooth'; fire.frequency.value = 13;
+    const sub = ctx.createOscillator(); sub.type = 'triangle'; sub.frequency.value = 6.5;
+    fire.connect(chop); sub.connect(this.gain(0.8, chop));
+    this.noise(true).connect(this.filter('bandpass', 180, 1)).connect(this.gain(0.6, chop)); // exhaust breath
+    chop.connect(tone).connect(engine);
+    for (const o of [ratchet, putt, fire, sub]) o.start();
+    return { roll, rollG, wind, ratchet, ratchetG, chain, engine, fire, sub, putt, tone };
+  }
+
+  /** Kick/self-start: a couple of cranking groans, then the engine catches with a little rev and settles to idle. */
+  private kickStart(n: RideNodes) {
+    const t = this.ctx.currentTime;
+    this.startingUntil = t + 0.9; // keep ride() from fighting the start envelope
+    for (const p of [n.fire.frequency, n.putt.frequency]) {
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(6, t);
+      p.linearRampToValueAtTime(8, t + 0.35);
+      p.setValueAtTime(7, t + 0.4);
+      p.linearRampToValueAtTime(40, t + 0.6);
+      p.exponentialRampToValueAtTime(13, t + 0.9);
+    }
+    n.sub.frequency.setValueAtTime(3, t);
+    n.sub.frequency.linearRampToValueAtTime(20, t + 0.6);
+    n.sub.frequency.exponentialRampToValueAtTime(6.5, t + 0.9);
+    n.tone.frequency.setValueAtTime(250, t);
+    n.tone.frequency.linearRampToValueAtTime(1100, t + 0.6);
+    n.tone.frequency.exponentialRampToValueAtTime(300, t + 0.9);
+    const g = n.engine.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0, t);
+    g.linearRampToValueAtTime(0.07, t + 0.05);
+    g.setValueAtTime(0.07, t + 0.4);
+    g.linearRampToValueAtTime(0.2, t + 0.6);
+    g.linearRampToValueAtTime(0.1, t + 0.9);
+  }
+
+  /** Rim brakes on a cheap Hero cycle: a short wavering squeal. */
+  private brakeSqueal(vol: number) {
+    const t = this.ctx.currentTime + 0.01, f = 2600 + Math.random() * 900;
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.linearRampToValueAtTime(f * 0.94, t + 0.45);
+    o.connect(this.env(this.fx, t, vol * 0.05, 0.03, 0.45));
+    o.start(t);
+    o.stop(t + 0.55);
   }
 
   // ------------------------------------------------------------------ one-shots

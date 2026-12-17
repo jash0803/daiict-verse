@@ -16,8 +16,9 @@
  *  - the mandvi (plinth, red frame, small fabric roof, mataji picture, *garbo* lamp, aarti thali) and the centre mast,
  *  - 24 fabric ribbons + 24 bulb strings from the mast to 12 poles, the valance and the fairy curtain,
  *  - three rings of dancers going anticlockwise: 3-step garba bob, a spin every 8 beats, *teen taali* claps,
- *  - the stage opposite the Ground's door, facing the circle, with a band (2 singers, 2 dhol players, a drummer) and
- *    sweeping beams at night. The LED screen alternates between the two artists named in the DAU report.
+ *  - the shared Ground stage (src/events/shared/ground-stage.ts: at the south goal in front of SAC1, facing north;
+ *    owner's call 2026-12-17) in gold and black, with a band (2 singers, 2 dhol players, a drummer) and sweeping
+ *    beams at night. The garba circle sits 25 m in front of it. The LED screen alternates between the two artists named in the DAU report.
  * Spectators (the engine's NPC crowd) are moved to the side of the circle that faces the Ground's door.
  *
  * Entry point for the E2 garba minigame: inside the circle a "Join the garba" prompt shows (tap, or I).
@@ -33,6 +34,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { EventContext, EventStage } from '../systems/events';
 import type { Vec2 } from '../world/geo';
+import { STAGE, groundStage, stageShell } from './shared/ground-stage';
+import { STALL_THEMES, groundStalls } from './shared/ground-stalls';
 
 // ---------------------------------------------------------------- text
 const TEXT = {
@@ -67,8 +70,9 @@ const STRING_BULBS = 30; // per radial string
 const CURTAIN_STRANDS = 10; // per sector
 const CURTAIN_BULBS = 5;
 const STAGE_R = 25; // stage centre, from the circle centre
-const DECK = 1.4;
-const TRUSS_H = 9.6;
+// The shared Ground stage (src/events/shared/ground-stage.ts): same deck and truss as Synapse and i.Fest.
+const DECK = STAGE.deck;
+const TRUSS_H = STAGE.trussH;
 const FAR = 160;
 /** Musicians in stage space (x across, z towards the circle). */
 const MUSICIANS: { x: number; z: number; kind: 'dhol' | 'singer' | 'drums'; outfit: string }[] = [
@@ -95,7 +99,7 @@ const COL = {
 // ---------------------------------------------------------------- scratch
 const _m = new THREE.Matrix4(), _root = new THREE.Matrix4(), _a = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
-const _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- geometry helpers
 /** Non-indexed, uv dropped, painted one colour: for the solid (Lambert, vertex-colour) mesh. */
@@ -108,27 +112,6 @@ function paint(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
   return geo;
 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-/** A square rod from a to b (thickness t). */
-function rod(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.BufferGeometry {
-  _d.subVectors(b, a);
-  const len = _d.length();
-  const g = new THREE.BoxGeometry(t, len, t);
-  g.applyQuaternion(_q.setFromUnitVectors(_up, _d.normalize()));
-  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-}
-/** Box truss from a to b: 4 chords and zigzag diagonals on two faces. u, v: unit vectors across the truss. */
-function truss(out: THREE.BufferGeometry[], a: THREE.Vector3, b: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, size = 0.4) {
-  const h = size / 2, len = a.distanceTo(b), steps = Math.max(2, Math.round(len / 0.55));
-  const corner = (p: THREE.Vector3, su: number, sv: number) => p.clone().addScaledVector(u, su * h).addScaledVector(v, sv * h);
-  for (const [su, sv] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) out.push(paint(rod(corner(a, su, sv), corner(b, su, sv), 0.06), COL.truss));
-  const at = (t: number) => a.clone().lerp(b, t);
-  for (const su of [-1, 1]) {
-    for (let i = 0; i < steps; i++) {
-      const p0 = corner(at(i / steps), su, i % 2 ? 1 : -1), p1 = corner(at((i + 1) / steps), su, i % 2 ? -1 : 1);
-      out.push(paint(rod(p0, p1, 0.035), COL.truss));
-    }
-  }
-}
 /** A ribbon (strip of quads) along a sagging line from a to b, width w0 → w1, lying flat-ish. */
 function ribbon(a: THREE.Vector3, b: THREE.Vector3, w0: number, w1: number, sag: number, color: string, segs = 10): THREE.BufferGeometry {
   const lx = -(b.z - a.z), lz = b.x - a.x, ll = Math.hypot(lx, lz) || 1;
@@ -280,7 +263,10 @@ function headGeometry() {
 
 // ---------------------------------------------------------------- build
 export function build(ctx: EventContext): EventStage {
-  const [cx, cz] = ctx.spot;
+  // Owner's call (2026-12-17): the stage is the shared Ground stage at the south goal, in front of SAC1, facing
+  // north. The garba circle sits STAGE_R in front of it.
+  const pose = ctx.place.ring ? groundStage(ctx.place.ring) : null;
+  const [cx, cz] = pose ? pose.toWorld(0, STAGE_R) : ctx.spot;
   const group = new THREE.Group();
   group.name = 'event-navratri';
   group.position.set(cx, 0, cz);
@@ -289,7 +275,7 @@ export function build(ctx: EventContext): EventStage {
 
   // ---- orientation: the stage stands opposite the Ground's door (the spectators' side), facing the circle.
   const dx = ctx.place.door[0] - cx, dz = ctx.place.door[1] - cz, dl = Math.hypot(dx, dz) || 1;
-  const [sx, sz] = ctx.places.freeNear([cx - (dx / dl) * STAGE_R, cz - (dz / dl) * STAGE_R], 4);
+  const [sx, sz] = pose ? [pose.x, pose.z] : ctx.places.freeNear([cx - (dx / dl) * STAGE_R, cz - (dz / dl) * STAGE_R], 4);
   const stage = { x: sx - cx, z: sz - cz, yaw: 0 };
   stage.yaw = Math.atan2(-stage.x, -stage.z); // stage +z points at the circle centre
   const stageCos = Math.cos(stage.yaw), stageSin = Math.sin(stage.yaw);
@@ -304,21 +290,8 @@ export function build(ctx: EventContext): EventStage {
 
   // ---- stage (solid)
   {
-    const s: THREE.BufferGeometry[] = [];
-    s.push(paint(box(16, DECK - 0.04, 7, 0, (DECK - 0.04) / 2, 0), COL.skirt));
-    s.push(paint(box(16, 0.04, 7, 0, DECK - 0.02, 0), COL.carpet));
-    s.push(paint(box(16.1, 0.08, 0.1, 0, DECK - 0.04, 3.52), '#f2c230'));
-    // steps on the left
-    for (let i = 0; i < 3; i++) s.push(paint(box(1.6, (i + 1) * (DECK / 4), 0.45, -6.8, ((i + 1) * DECK) / 8, 3.5 + (2 - i) * 0.45 + 0.22), COL.skirt));
-    // black masking wall behind the screen
-    s.push(paint(box(16, 6, 0.15, 0, DECK + 3, -3.4), COL.wall));
-    // truss: 4 towers, top frame, a second (lower) front bar
-    const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
-    for (const tx of [-8.4, 8.4]) for (const tz of [-3.1, 3.1]) truss(s, new THREE.Vector3(tx, 0, tz), new THREE.Vector3(tx, TRUSS_H, tz), X, Z);
-    for (const tz of [-3.1, 3.1]) truss(s, new THREE.Vector3(-8.6, TRUSS_H, tz), new THREE.Vector3(8.6, TRUSS_H, tz), Y, Z);
-    for (const tx of [-8.4, 8.4]) truss(s, new THREE.Vector3(tx, TRUSS_H, -3.1), new THREE.Vector3(tx, TRUSS_H, 3.1), Y, X);
-    truss(s, new THREE.Vector3(-8.2, 7.4, 1.4), new THREE.Vector3(8.2, 7.4, 1.4), Y, Z, 0.3);
-    for (const tx of [-8.2, 8.2]) s.push(paint(rod(new THREE.Vector3(tx, 7.4, 1.4), new THREE.Vector3(tx, TRUSS_H, 1.4), 0.03), COL.truss));
+    // The shared Ground stage (deck, steps, masking wall, truss, speaker stacks) in Navratri's colours.
+    const s: THREE.BufferGeometry[] = stageShell({ carpet: COL.carpet, skirt: COL.skirt, trim: '#f2c230', truss: COL.truss });
     // par-can bodies under both front bars, blinder housings on top
     for (let i = 0; i < 10; i++) {
       const x = -7 + i * (14 / 9);
@@ -326,11 +299,6 @@ export function build(ctx: EventContext): EventStage {
       s.push(paint(new THREE.CylinderGeometry(0.14, 0.11, 0.34, 8).translate(x + 0.4, 7.4 - 0.38, 1.4), '#111'));
     }
     for (const x of [-6, -2, 2, 6]) s.push(paint(box(0.7, 0.55, 0.3, x, TRUSS_H + 0.5, 3.1), '#111'));
-    // speaker stacks on the grass either side
-    for (const x of [-9.6, 9.6]) {
-      s.push(paint(box(1.3, 3.2, 1.1, x, 1.6, 2.2), COL.speaker));
-      for (const y of [0.7, 1.6, 2.5]) s.push(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 14).rotateX(Math.PI / 2).translate(x, y, 2.77), COL.cone));
-    }
     // band gear: dhols (horizontal barrels), a drum kit with cymbals
     for (const m of MUSICIANS) {
       if (m.kind === 'dhol') {
@@ -611,10 +579,14 @@ export function build(ctx: EventContext): EventStage {
     screenUv.needsUpdate = true;
   };
 
+  // Mela stalls (dandiya, mehndi, dabeli, chai): the shared Ground stalls on the west touchline, Tarang theme (+3 draw calls).
+  const stalls = ctx.place.ring ? groundStalls(ctx.scene, ctx.place.ring, STALL_THEMES.navratri) : null;
+
   return {
     update(dt, time, player) {
       if (debugPending) debugPlace(); // on the first frame, after the spawn
       const night = ctx.night();
+      stalls?.update(night);
       const lit = 0.35 + night * 0.65;
       const beat = (time * BPM) / 60;
       const far = Math.hypot(player.x - cx, player.z - cz) > FAR;
@@ -712,6 +684,7 @@ export function build(ctx: EventContext): EventStage {
     },
     dispose() {
       ctx.scene.remove(group);
+      stalls?.dispose();
       window.removeEventListener('keydown', onKey);
       btn.remove();
       for (const d of disposables) d.dispose();

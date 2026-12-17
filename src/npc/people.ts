@@ -7,6 +7,7 @@
  * Time comes from the same IST hour as the sky (respects ?hour=).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { closestOnSegment, mulberry32, pointInRing, ringBounds, ringCentroid, type Ring, type Vec2 } from '../world/geo';
 import type { Collision } from '../world/collision';
 import type { Building, Campus } from '../world/types';
@@ -46,6 +47,12 @@ interface Person {
   post: Vec2 | null; // staff spot
   postHeading: number;
   patrol: Place[]; // professor's beat
+  bike: boolean; // owns a cycle: rides between places, parks it by the door
+  riding: boolean;
+  parked: Vec2 | null; // where the cycle stands while its owner is off it
+  parkHeading: number;
+  bikePace: number;
+  spin: number; // wheel angle
 }
 
 export interface PeoplePlayer { x: number; z: number; speed: number; riding: boolean }
@@ -63,6 +70,12 @@ export interface PeopleOptions {
 const STUDENTS = 96;
 const STAFF: StaffRole[] = ['guard', 'guard', 'kaka', 'canteen', 'canteen', 'professor'];
 const RADIUS = 0.3;
+/** Share of students who cycle between places (DA-IICT is flat and big; lots of people ride). */
+const CYCLISTS = 0.3;
+const WHEEL_R = 0.34;
+/** Tyre thickness: the whole cycle sits this high so the tyres rest on the ground instead of in it. */
+const TYRE = 0.035;
+const BIKE_COLORS = ['#2f5f9a', '#1d1d1d', '#b23a2e', '#2e6b45', '#5a5f66', '#7a1f4a', '#c9c3b4'];
 
 /**
  * Bell schedule (IST). Each period lists where students tend to go, by weight. The bell rings at each
@@ -107,7 +120,7 @@ const STAFF_LOOK: Record<StaffRole, { shirt: string; pants: string; cap: string 
 const _root = new THREE.Matrix4(), _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _zero = new THREE.Matrix4().makeScale(0, 0, 0), _up = new THREE.Vector3(0, 1, 0);
 
-type Part = 'torso' | 'head' | 'hair' | 'braid' | 'bag' | 'cap' | 'legL' | 'legR' | 'armL' | 'armR';
+type Part = 'torso' | 'head' | 'hair' | 'braid' | 'bag' | 'cap' | 'legL' | 'legR' | 'armL' | 'armR' | 'bikeFrame' | 'bikeDark' | 'wheelF' | 'wheelR';
 const LEG_PIVOT = { L: new THREE.Vector3(-0.12, 0.85, 0), R: new THREE.Vector3(0.12, 0.85, 0) };
 const ARM_PIVOT = { L: new THREE.Vector3(-0.33, 1.42, 0), R: new THREE.Vector3(0.33, 1.42, 0) };
 
@@ -122,9 +135,32 @@ function partGeometry(p: Part): THREE.BufferGeometry {
     case 'cap': return new THREE.CylinderGeometry(0.17, 0.18, 0.1, 10).translate(0, 1.78, 0);
     case 'legL': case 'legR': return new THREE.BoxGeometry(0.18, 0.85, 0.18).translate(0, -0.425, 0);
     case 'armL': case 'armR': return new THREE.BoxGeometry(0.13, 0.6, 0.13).translate(0, -0.3, 0);
+    // Cycle: same layout as the player's (src/player/character.ts makeBicycle). Local +z is the back.
+    case 'bikeFrame': return mergeGeometries([
+      tube(0.85, 0.22, 0.88, -0.48), tube(0.36, 0.02, 0.85, -0.48), tube(0.36, 0.02, 0.92, 0.24),
+      tube(0.36, 0.02, WHEEL_R, 0.55), tube(0.88, 0.22, WHEEL_R, 0.55), tube(WHEEL_R, -0.55, 1.05, -0.45),
+    ]);
+    case 'bikeDark': return mergeGeometries([
+      new THREE.BoxGeometry(0.16, 0.05, 0.26).translate(0, 0.95, 0.26), // seat
+      new THREE.BoxGeometry(0.56, 0.05, 0.05).translate(0, 1.05, -0.43), // handlebar
+      new THREE.BoxGeometry(0.3, 0.04, 0.04).translate(0, 0.36, 0.02), // pedals
+    ]);
+    case 'wheelF': case 'wheelR': {
+      const geos: THREE.BufferGeometry[] = [new THREE.TorusGeometry(WHEEL_R, 0.035, 5, 16).rotateY(Math.PI / 2)];
+      for (let k = 0; k < 3; k++) geos.push(new THREE.BoxGeometry(0.015, WHEEL_R * 2, 0.015).rotateX((k / 3) * Math.PI));
+      return mergeGeometries(geos);
+    }
   }
 }
-const PARTS: Part[] = ['torso', 'head', 'hair', 'braid', 'bag', 'cap', 'legL', 'legR', 'armL', 'armR'];
+/** A frame tube from (y1, z1) to (y2, z2) in the bike's side plane. */
+function tube(y1: number, z1: number, y2: number, z2: number) {
+  const len = Math.hypot(y2 - y1, z2 - z1);
+  return new THREE.BoxGeometry(0.055, 0.055, len).rotateX(-Math.atan2(y2 - y1, z2 - z1)).translate(0, (y1 + y2) / 2, (z1 + z2) / 2);
+}
+const PARTS: Part[] = ['torso', 'head', 'hair', 'braid', 'bag', 'cap', 'legL', 'legR', 'armL', 'armR', 'bikeFrame', 'bikeDark', 'wheelF', 'wheelR'];
+const BIKE_PARTS = ['bikeFrame', 'bikeDark', 'wheelF', 'wheelR'] as const;
+const WHEEL_AXLE = { F: new THREE.Vector3(0, WHEEL_R, -0.55), R: new THREE.Vector3(0, WHEEL_R, 0.55) };
+const _bike = new THREE.Matrix4(), _r2 = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 export class People {
   readonly mesh = new THREE.Group();
@@ -154,6 +190,7 @@ export class People {
       m.castShadow = true;
       m.frustumCulled = false; // instances roam the whole campus
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.name = p;
       this.parts[p] = m;
       this.mesh.add(m);
     }
@@ -220,6 +257,7 @@ export class People {
     const col = new THREE.Color();
     const hostels = this.places.hostel;
     const women = hostels.filter((h) => /women/i.test(h.name));
+    const bikeRnd = mulberry32(919); // separate stream so the looks above stay the same
     for (let i = 0; i < total; i++) {
       const role: Role = i < STUDENTS ? 'student' : STAFF[i - STUDENTS];
       const female = role === 'student' ? rnd() < 0.35 : role === 'professor' && rnd() < 0.5;
@@ -234,6 +272,8 @@ export class People {
       set('head', skin); set('hair', hair); set('braid', hair);
       set('bag', BAGS[Math.floor(rnd() * BAGS.length)]);
       set('cap', look?.cap ?? '#000');
+      set('bikeFrame', BIKE_COLORS[Math.floor(bikeRnd() * BIKE_COLORS.length)]);
+      set('bikeDark', '#1d1d1d'); set('wheelF', '#222222'); set('wheelR', '#222222');
       this.has.bag[i] = role === 'student' && rnd() < 0.8;
       this.has.braid[i] = female;
       this.has.cap[i] = !!look?.cap;
@@ -243,6 +283,8 @@ export class People {
         route: [], wp: 0, dest: null, home: null, lane: (rnd() - 0.5) * 1.4, scale: 0.92 + rnd() * 0.14,
         phase: rnd() * 10, stuck: 0, period: -1, replanAt: 0, settle: false, talk: 0, talkCooldown: 0, hidden: true,
         post: null, postHeading: 0, patrol: [],
+        bike: role === 'student' && bikeRnd() < CYCLISTS, riding: false, parked: null, parkHeading: 0,
+        bikePace: 3.6 + bikeRnd() * 1.4, spin: 0,
       };
       if (female) p.scale *= 0.95;
       if (role === 'student') {
@@ -324,7 +366,7 @@ export class People {
       // Already there: inside a building, or hanging out on the lawn.
       p.dest = dest;
       if (dest.area) this.arrive(p, true);
-      else { p.mode = 'inside'; p.hidden = true; p.timer = this.rand() * this.dwell(p); [p.x, p.z] = dest.door; }
+      else { p.mode = 'inside'; p.hidden = true; p.timer = this.rand() * this.dwell(p); [p.x, p.z] = dest.door; this.park(p); }
       return;
     }
     if (spawning) {
@@ -348,6 +390,11 @@ export class People {
     });
     p.route.push(target);
     p.wp = 0;
+    // Cyclists walk back to where they left the cycle first (if it's not right here), then ride.
+    if (p.bike && p.parked) {
+      if (Math.hypot(p.parked[0] - p.x, p.parked[1] - p.z) > 0.8) p.route.unshift(p.parked);
+      else this.mount(p);
+    } else p.riding = p.bike;
     p.mode = 'walk';
     p.settle = false;
     p.hidden = false;
@@ -368,12 +415,29 @@ export class People {
     return mood === 'night' ? 300 + this.rand() * 900 : mood === 'class' ? 120 + this.rand() * 420 : 60 + this.rand() * 240;
   }
 
+  /** Leave the cycle on its stand just beside where its owner is, at a slight angle to the path. */
+  private park(p: Person) {
+    if (!p.bike) return;
+    p.riding = false;
+    const side = p.lane >= 0 ? 1 : -1;
+    const x = p.x + Math.cos(p.heading) * 0.7 * side, z = p.z - Math.sin(p.heading) * 0.7 * side;
+    p.parked = this.o.collision.isBlocked(x, z, 0.2) ? [p.x, p.z] : [x, z];
+    p.parkHeading = p.heading + 0.5 * side;
+  }
+
+  private mount(p: Person) {
+    if (p.parked) { [p.x, p.z] = p.parked; p.heading = p.parkHeading; }
+    p.parked = null;
+    p.riding = true;
+  }
+
   private arrive(p: Person, spawning = false) {
+    if (p.riding) this.park(p);
     p.mode = 'loiter';
     p.speed = 0;
     if (p.dest?.area) {
       p.timer = 30 + this.rand() * 120;
-      if (spawning) { const s = this.spotIn(p.dest.area) ?? p.dest.door; [p.x, p.z] = s; }
+      if (spawning) { const s = this.spotIn(p.dest.area) ?? p.dest.door; [p.x, p.z] = s; this.park(p); }
     } else {
       // Hang around the door for a bit (chatting, finishing chai) before going in.
       p.timer = PERIODS[p.period].mood === 'class' ? 4 + this.rand() * 16 : 20 + this.rand() * 70;
@@ -381,7 +445,7 @@ export class People {
         // Gather in a loose knot around the door rather than on one spot.
         const a = this.rand() * Math.PI * 2, r = 1 + this.rand() * 3;
         const x = p.dest.door[0] + Math.cos(a) * r, z = p.dest.door[1] + Math.sin(a) * r;
-        if (spawning) [p.x, p.z] = p.dest.door;
+        if (spawning) { [p.x, p.z] = p.dest.door; this.park(p); }
         if (!this.o.collision.isBlocked(x, z, RADIUS)) { p.route = [[x, z]]; p.wp = 0; p.mode = 'walk'; p.settle = true; }
       }
     }
@@ -483,7 +547,10 @@ export class People {
     if (!t) { this.arrive(p); return; }
     const last = p.wp === p.route.length - 1;
     const dx = t[0] - p.x, dz = t[1] - p.z, d = Math.hypot(dx, dz);
-    if (d < (last ? 0.35 : 1.2)) {
+    if (p.parked && !p.riding && t === p.parked) {
+      // Heading back to the cycle: mount up on arrival.
+      if (d < 0.5) { this.mount(p); p.wp++; return; }
+    } else if (d < (last ? 0.35 : p.riding ? 1.8 : 1.2)) {
       p.stuck = 0;
       if (last) {
         if (p.settle) { p.settle = false; p.mode = 'loiter'; p.speed = 0; }
@@ -493,8 +560,12 @@ export class People {
       else p.wp++;
       return;
     }
-    this.turnTo(p, Math.atan2(-dx, -dz), dt, 7);
-    p.speed += (p.pace * hurry - p.speed) * Math.min(1, dt * 4);
+    this.turnTo(p, Math.atan2(-dx, -dz), dt, p.riding ? 4 : 7);
+    // Riders ease off into tight turns instead of pivoting on the spot.
+    let diff = Math.atan2(-dx, -dz) - p.heading;
+    diff = Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff)));
+    const want = p.riding ? p.bikePace * hurry * (1 - Math.min(0.75, diff * 0.6)) * (last ? Math.min(1, 0.3 + d / 4) : 1) : p.pace * hurry;
+    p.speed += (want - p.speed) * Math.min(1, dt * (p.riding ? 2 : 4));
     const step = Math.min(p.speed * dt, d);
     const nx = p.x - Math.sin(p.heading) * step, nz = p.z - Math.cos(p.heading) * step;
     const [rx, rz] = this.o.collision.resolve(nx, nz, RADIUS);
@@ -503,7 +574,7 @@ export class People {
     // Snagged on a corner: skip ahead, and after a while just pop to the waypoint.
     p.stuck = step > 0.01 && moved < step * 0.3 ? p.stuck + dt : Math.max(0, p.stuck - dt);
     if (p.stuck > 1.5 && !last) { p.wp++; p.stuck = 0.8; }
-    else if (p.stuck > 4) { [p.x, p.z] = t; p.stuck = 0; }
+    else if (p.stuck > 4) { [p.x, p.z] = t; p.stuck = 0; if (p.parked && t === p.parked) this.mount(p); }
   }
 
   // ------------------------------------------------------------------ talking
@@ -556,7 +627,9 @@ export class People {
   // ------------------------------------------------------------------ rendering
   private render(p: Person, dt: number) {
     const P = this.parts, i = p.i;
-    if (p.hidden) { for (const m of Object.values(P)) m.setMatrixAt(i, _zero); return; }
+    this.renderBike(p, dt);
+    if (p.hidden) { for (const m of Object.values(P)) if (!(BIKE_PARTS as readonly string[]).includes(m.name)) m.setMatrixAt(i, _zero); return; }
+    if (p.riding) { this.renderRider(p); return; }
     p.phase += dt * p.speed * 2.2;
     const swing = Math.min(1, p.speed / 4) * 0.7, s = Math.sin(p.phase);
     const bob = Math.abs(Math.cos(p.phase)) * 0.04 * Math.min(1, p.speed);
@@ -576,6 +649,52 @@ export class People {
     limb(P.legR, LEG_PIVOT.R, -s * swing);
     limb(P.armL, ARM_PIVOT.L, -s * swing * 0.8 + armRest);
     limb(P.armR, ARM_PIVOT.R, s * swing * 0.8 + armRest);
+  }
+
+  /** The cycle: under its rider, on its stand where it was parked, or not drawn at all. */
+  private renderBike(p: Person, dt: number) {
+    const P = this.parts, i = p.i;
+    if (!p.bike || (!p.riding && !p.parked)) { for (const k of BIKE_PARTS) P[k].setMatrixAt(i, _zero); return; }
+    if (p.riding) {
+      p.spin -= (p.speed / WHEEL_R) * dt;
+      p.phase += p.speed * dt * 1.7; // crank
+      _q.setFromAxisAngle(_up, p.heading);
+      _bike.compose(_p.set(p.x, TYRE, p.z), _q, _s.setScalar(1));
+    } else {
+      _q.setFromEuler(_e.set(0, p.parkHeading, 0.12)); // resting on its stand
+      _bike.compose(_p.set(p.parked![0], TYRE, p.parked![1]), _q, _s.setScalar(1));
+    }
+    P.bikeFrame.setMatrixAt(i, _bike);
+    P.bikeDark.setMatrixAt(i, _bike);
+    for (const [k, axle] of [['wheelF', WHEEL_AXLE.F], ['wheelR', WHEEL_AXLE.R]] as const) {
+      _l.makeRotationX(p.spin).setPosition(axle);
+      P[k].setMatrixAt(i, _m.multiplyMatrices(_bike, _l));
+    }
+  }
+
+  /** Seated on the cycle (whose matrix renderBike just left in _bike): leaning forward, hands on the bar, pedalling. */
+  private renderRider(p: Person) {
+    const P = this.parts, i = p.i, hip = LEG_PIVOT.L.y * p.scale;
+    // Pivot the lean about the hips, which sit on the saddle.
+    _l.makeTranslation(0, 0.98, 0.26);
+    _r2.makeRotationX(-0.28);
+    _m.makeTranslation(0, -hip, 0).premultiply(_r2).premultiply(_l);
+    _root.multiplyMatrices(_bike, _m).multiply(_l.makeScale(p.scale, p.scale, p.scale));
+    for (const part of ['torso', 'head', 'hair'] as const) P[part].setMatrixAt(i, _root);
+    P.braid.setMatrixAt(i, this.has.braid[i] ? _root : _zero);
+    P.bag.setMatrixAt(i, this.has.bag[i] ? _root : _zero);
+    P.cap.setMatrixAt(i, this.has.cap[i] ? _root : _zero);
+    const limb = (m: THREE.InstancedMesh, pivot: THREE.Vector3, angle: number) => {
+      _l.makeRotationX(angle).setPosition(pivot);
+      m.setMatrixAt(i, _m.multiplyMatrices(_root, _l));
+    };
+    // Legs are one rigid piece, so keep them raised toward the pedals: with the -0.28 lean they sit
+    // 0.55..1.05 rad from vertical, putting the feet 0.25..0.55 m up (pedal height), never in the ground.
+    const pedal = Math.min(1, p.speed) * 0.25, s = Math.sin(p.phase);
+    limb(P.legL, LEG_PIVOT.L, 1.08 + s * pedal);
+    limb(P.legR, LEG_PIVOT.R, 1.08 - s * pedal);
+    limb(P.armL, ARM_PIVOT.L, 1.2);
+    limb(P.armR, ARM_PIVOT.R, 1.2);
   }
 
   /** Visible people, for the full map. */

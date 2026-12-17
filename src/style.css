@@ -106,6 +106,12 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
 .mm-foot kbd { font: 600 13px 'DM Sans', sans-serif; border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 7px; padding: 3px 8px; }
 #discovered { position: absolute; right: 14px; bottom: 14px; width: 240px; padding-left: 4px; color: #fff; font: 600 13px 'DM Sans', sans-serif; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
 .rides { position: absolute; right: 14px; bottom: 300px; display: flex; gap: 8px; }
+/* Under the minimap, one line: the 📍 waypoint distance (the tour also drives the waypoint), then the discovered count.
+   The tour's own "3/11 · stop" chip isn't shown in the HUD (owner, 2026-12-17: "just the distance"). */
+#mm-nav { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; white-space: nowrap; }
+#hud #mm-nav > #discovered { position: static; width: auto; padding: 0; }
+#hud #mm-nav > #waypoint-chip { position: static; display: block; height: auto; margin: 0; padding: 3px 9px; border-radius: 999px; font: 700 12px/1.3 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; }
+#hud #mm-nav > #waypoint-chip[hidden], #hud #mm-nav > #tour-chip { display: none; }
 .speedo { min-width: 120px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; padding: 8px 14px; background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); pointer-events: none; }
 .speedo strong { font: 700 26px/1 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
 .speedo small { font: 600 11px 'DM Sans', sans-serif; opacity: 0.7; }
@@ -158,12 +164,15 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body .mm-foot { display: none; } /* tapping the card opens the map */
   body .mm-north { top: 6px; right: 8px; font-size: 11px; }
   body #discovered { width: auto; bottom: 10px; font-size: 10px; white-space: nowrap; }
+  body #mm-nav { bottom: 9px; right: 12px; gap: 5px; }
+  body #hud #mm-nav > #waypoint-chip { font-size: 10px; padding: 2px 7px; }
   body .rides { bottom: 152px; gap: 6px; }
   body .rides .bike { width: 42px; height: 42px; padding: 0; font-size: 18px; display: grid; place-items: center; }
   body .rides .bike span, body .rides .bike kbd { display: none; }
   body #waypoint-chip { right: 112px; bottom: 152px; height: 42px; display: flex; align-items: center; padding: 0 12px; }
   body #waypoint-chip[hidden] { display: none; }
-  .bottom-left { max-width: calc(100vw - 178px); }
+  .bottom-left { max-width: calc(100vw - 200px); } /* leaves room for the 📍 distance + discovered line */
+  .place-card small { letter-spacing: 0.08em; }
   .place-card { padding: 8px 12px; max-width: 100%; }
   .place-card strong { font-size: 15px; line-height: 1.2; display: block; }
 }
@@ -184,3 +193,38 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body .sys-prompt { bottom: 132px; }
 }
 .stats { position: fixed; top: 70px; left: 14px; z-index: 20; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.7); color: #9f9; font: 600 12px ui-monospace, monospace; }
+
+/* ---------- phones: slimmer HUD buttons (owner 2026-12-17: "make the mobile buttons smaller") ----------
+   `body #hud` out-ranks the per-module rules (settings.css, systems.css, radio.css) that load after this file. */
+@media (max-width: 560px) {
+  /* top bar: weather, clock, settings */
+  body .topbar { top: 10px; right: 10px; }
+  body .topbar-right { gap: 5px; }
+  body #hud .topbar-right .clock { padding: 7px 8px; font-size: 12px; border-radius: 10px; }
+  body #hud .settings-btn { width: 32px; height: 32px; font-size: 15px; border-radius: 10px; }
+  /* level/quest card: compact, tucked into the very top-left corner beside the top bar (owner 2026-12-17) */
+  body #hud .sys-events-btn { top: 50px; right: 10px; width: 38px; height: 38px; }
+  body #hud .sys-events-btn .ico { font-size: 18px; }
+  body #hud .hud-stack { top: 10px; left: 10px; gap: 6px; }
+  body #hud .sys-status { width: 150px; padding: 6px 9px 7px; border-radius: 10px; }
+  body #hud .sys-stat-main { gap: 4px 6px; }
+  body #hud .sys-level { font-size: 13px; }
+  body #hud .sys-rupees { font-size: 12px; }
+  body #hud .sys-xpbar { height: 4px; }
+  body #hud .sys-xp { font-size: 9px; }
+  body #hud .sys-status > .sys-qline { margin-top: 5px; padding-top: 4px; font-size: 10.5px; line-height: 1.3; }
+  body #hud .hud-info { width: 150px; }
+  /* ride / bell buttons above the minimap */
+  body #hud .rides { right: 10px; gap: 5px; }
+  body #hud .rides .bike { width: 34px; height: 34px; font-size: 15px; border-radius: 10px; }
+  /* bottom-left: speed + radio row, "You're near" card */
+  body #hud .bottom-left { left: 10px; bottom: 10px; gap: 5px; }
+  body #hud .speedo { padding: 4px 8px; border-radius: 10px; }
+  body #hud .speedo strong { font-size: 15px; }
+  body #hud .speedo small { font-size: 10px; }
+  body #hud .speed-row { gap: 5px; }
+  body #hud .speed-row .radio-pill { padding: 4px 8px; font-size: 12px; border-radius: 10px; }
+  body #hud .place-card { padding: 6px 10px; border-radius: 10px; }
+  body #hud .place-card small { font-size: 9px; }
+  body #hud .place-card strong { font-size: 14px; }
+}

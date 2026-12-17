@@ -1,4 +1,5 @@
-/* Campus radio pill + panel. Lives in the HUD top bar, next to the clock. Imported by radio.ts. */
+/* Campus radio pill + panel. Lives bottom-left, beside the speedometer (index.html .speed-row); the row stretches to the
+   "You're near" card's width and the pill fills what's left of it. Imported by radio.ts. */
 .topbar-right { display: flex; gap: 10px; align-items: center; }
 .radio { position: relative; }
 .radio-bar { display: flex; align-items: center; gap: 8px; }
@@ -49,4 +50,27 @@
     max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto;
     box-sizing: border-box;
   }
+}
+
+/* ---------- bottom-left: speedometer + radio in one row, as wide as the place card ---------- */
+#hud .bottom-left { align-items: stretch; }
+#hud .bottom-left .place-card { align-self: stretch; }
+/* speed box and radio split the row into two equal columns (grid, so the speedo's padding doesn't skew it) */
+.speed-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
+#hud .speed-row > .speedo, .speed-row #radio-slot { min-width: 0; box-sizing: border-box; }
+.speed-row #radio-slot { display: flex; pointer-events: auto; }
+.speed-row .radio, .speed-row .radio-bar { flex: 1; min-width: 0; display: flex; align-items: stretch; }
+#hud .speed-row .radio-pill {
+  flex: 1; width: auto; height: auto; max-width: none; padding: 8px 14px; text-align: center;
+  display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px;
+}
+#hud .speed-row .radio-label { display: inline; }
+/* The panel opens upwards from the bottom-left corner. */
+#hud .speed-row .radio-panel { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
+@media (max-width: 560px), (max-height: 500px) {
+  #hud .speed-row { gap: 6px; }
+  #hud .speed-row .radio-pill { padding: 5px 10px; font-size: 13px; }
+  #hud .speed-row .radio-pill kbd { display: none; }
+  /* the phone rule above pins the panel under the top bar (position: fixed); here it opens up from the pill instead */
+  #hud .speed-row .radio-panel { position: absolute; top: auto; right: auto; width: min(280px, calc(100vw - 28px)); max-height: calc(100dvh - 220px); }
 }

@@ -6,7 +6,9 @@
 
 const CSS = `
 .ev-banner {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(440px, calc(100vw - 520px));
+  /* Under the level card + Events button, spanning both (owner 2026-12-17); the quest banner owns the top centre. */
+  /* systems/index.ts moves it into .hud-stack, so it follows the level card's height. */
+  position: relative; width: 370px; max-width: calc(100vw - 28px); box-sizing: border-box;
   display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border: 0; border-radius: 14px;
   background: var(--glass); backdrop-filter: blur(8px); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   font: 500 12px 'DM Sans', sans-serif; text-align: left; cursor: pointer; animation: ev-in 0.35s ease-out;
@@ -21,12 +23,12 @@ const CSS = `
 .ev-banner strong { font: 700 13px 'DM Sans', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-banner.live strong::before { content: 'LIVE'; margin-right: 6px; padding: 1px 5px; border-radius: 4px; background: var(--ev, #d6336c); color: #fff; font-size: 9px; letter-spacing: 0.1em; vertical-align: 2px; }
 .ev-banner em { font-style: normal; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@keyframes ev-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes ev-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes ev-pulse { 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .ev-banner small { display: none; }
 @media (max-width: 720px), (pointer: coarse) {
-  /* Phones: a compact card to the right of the quest tracker. Name on top, "LIVE · OAT" below. */
-  .ev-banner { top: 130px; left: auto; right: 14px; transform: none; max-width: calc(100vw - 252px); padding: 6px 10px 6px 6px; gap: 7px; animation: none; }
+  /* Phones: full width under the level card, above the quest banner. Name on top, "LIVE · OAT" below. */
+  .ev-banner { width: calc(100vw - 24px); max-width: none; transform: none; padding: 6px 10px 6px 6px; gap: 7px; animation: none; }
   .ev-banner .ev-icon { width: 30px; height: 30px; font-size: 17px; }
   .ev-banner strong { font-size: 12px; }
   .ev-banner strong span, .ev-banner.live strong::before, .ev-banner em { display: none; }

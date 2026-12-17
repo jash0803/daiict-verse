@@ -17,6 +17,8 @@ import { Achievements } from './achievements';
 import { Markers, makeStall } from './markers';
 import { Events } from './events';
 import { Minigames } from '../minigames/harness';
+import { Arcade } from './arcade';
+import { QuestBoard } from '../ui/questBoard';
 import { Clubs } from './clubs';
 import type { Vec2 } from '../world/geo';
 
@@ -54,6 +56,8 @@ export class Systems {
   readonly markers = new Markers();
   readonly events: Events;
   readonly minigames: Minigames;
+  readonly arcade: Arcade; // always-on minigame spots
+  readonly board: QuestBoard; // Quests & games popup (tap the quest card, or Q)
   readonly clubs: Clubs;
   readonly ui: SystemsHud;
   /** Lowest-priority I action set by the world each frame (e.g. ride / park a stand cycle). */
@@ -87,17 +91,12 @@ export class Systems {
     this.races = new Races(this.data, this.bus, this.places, o.name, toast);
     this.achievements = new Achievements(this.data, this.bus, this.career, this.races, (t, icon) => this.ui.toast(t, icon, 'gold'));
     this.events = new Events({ scene: o.scene, places: this.places, career: this.career, bus: this.bus, hud: o.hud, waypoint: o.waypoint, toast });
+    o.hud.querySelector('.hud-stack')?.append(...o.hud.querySelectorAll('.ev-banner')); // event banner flows under the level card
     this.minigames = new Minigames({ scene: o.scene, places: this.places, career: this.career, input: o.input, onClose: o.onClose, name: o.name }); // ?game=<id>
+    this.arcade = new Arcade({ scene: o.scene, places: this.places, minigames: this.minigames, hud: o.hud, liveEvent: () => this.events.active?.id ?? null });
     this.clubs = new Clubs({ scene: o.scene, places: this.places, quests: this.quests, data: this.data, bus: this.bus, waypoint: o.waypoint, toast, onClose: o.onClose }); // ?club=<id>[:bug|stage|show|join]|reset
-    this.ui.setTrackerHandler(() => { // tap the tracker → track the next unfinished quest (and point the waypoint at it)
-      const act = this.quests.active();
-      if (act.length < 2) return;
-      const cur = act.findIndex((q) => q.id === this.quests.tracked()?.quest.id);
-      const next = act[(cur + 1) % act.length];
-      this.quests.track(next.id);
-      this.wpKey = '';
-      toast(`Tracking: ${next.text.title}`);
-    });
+    this.board = new QuestBoard({ quests: this.quests, arcade: this.arcade, minigames: this.minigames, onTrack: (t) => { this.wpKey = ''; toast(t); }, onClose: o.onClose, busy: () => this.ui.modalOpen || this.minigames.active || !!this.races.run || this.clubs.open }); // ?board=1
+    o.hud.querySelector('.sys-status')?.addEventListener('click', () => this.board.toggle()); // …or the level/₹ card
     this.ui.setFestHandler((id) => this.events.choose(id)); // Events panel picks the festival
     this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })));
 
@@ -141,7 +140,7 @@ export class Systems {
   }
 
   /** While true, the player can't move or look (shop/events open, race countdown). */
-  get blocking() { return this.ui.modalOpen || this.races.holding || this.minigames.active || this.clubs.open; }
+  get blocking() { return this.ui.modalOpen || this.races.holding || this.minigames.active || this.clubs.open || this.board.open; }
 
   /** Speed multiplier from chai/coffee/juice perks. */
   speedMult() { return this.perk && this.time < this.perk.until ? this.perk.mult : 1; }
@@ -200,6 +199,8 @@ export class Systems {
     this.updateGuidance(dt, x, z);
     this.events.update(dt, x, z, hour);
     this.minigames.update(dt, x, z);
+    this.arcade.update(this.time, x, z);
+    this.board.update();
     this.updateHud();
   }
 
@@ -275,7 +276,7 @@ export class Systems {
       this.ui.setRace({ name, time: run.phase === 'running' ? fmt(run.t * 1000) : '0:00.0', cp: run.phase === 'running' ? `Checkpoint ${run.idx}/${cpTotal} · par ${fmtPar(this.races.par(run.def, run.mode))}` : 'Get ready…' }, this.races.countdownLabel());
     } else this.ui.setRace(null, this.races.countdownLabel());
 
-    const t = this.quests.tracked();
+    const t = this.quests.tracked(); // one line in the level card (owner 2026-12-17); tap the card → journal
     if (t) {
       const s = t.quest.steps[t.step];
       let extra = '';

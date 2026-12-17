@@ -14,7 +14,9 @@ export const MOVE: Record<Vehicle, { walk: number; sprint: number; accel: number
 const HIP_Y = 0.9, THIGH = 0.45, SHIN = 0.42, UPPER_ARM = 0.3, FOREARM = 0.28;
 /** Your own cycle's paint (the one C conjures away from any stand). */
 const BIKE_COLOR = '#b23a2e';
-const CYCLE_SEAT = 0.98, SCOOTER_SEAT = 0.86;
+/** Tyre tube radii: each vehicle is lifted by its tyre so the wheels rest on the ground, not in it. */
+const CYCLE_TYRE = 0.035, SCOOTER_TYRE = 0.08;
+const CYCLE_SEAT = 0.98 + CYCLE_TYRE, SCOOTER_SEAT = 0.86 + SCOOTER_TYRE;
 
 /**
  * Low-poly student built from primitives (no model files), with a jointed rig
@@ -96,6 +98,8 @@ export function makeCharacter(look: Look) {
   const bike = makeBicycle();
   const scooter = makeScooter();
   bike.group.visible = scooter.group.visible = false;
+  bike.group.position.y = CYCLE_TYRE;
+  scooter.group.position.y = SCOOTER_TYRE;
   root.add(bike.group, scooter.group);
 
   // ---- animation state

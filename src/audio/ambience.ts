@@ -3,6 +3,8 @@
  *
  * - Footsteps by surface (pavers, asphalt, grass, parking gravel, wet when it rains), paced by speed.
  * - Cycle bell / scooter horn on `Space`, plus a 🔔 button in the ride buttons on phones.
+ * - Ride sounds (sfx.ts ride()): cycle tyre roll by surface, chain whirr, freewheel ticks, brake squeal;
+ *   scooter starter, putt-putt engine that revs with speed and throttle; wind at speed.
  * - Birds, koels and peacock calls near the woods and gardens by day; crickets at night.
  * - The electric class bell at each period change of the NPC bell schedule (people.ts), louder near LTs, CEP and Labs.
  * - Canteen chatter near the Cafeteria, NesCafe, OAT and shops, loudest at meal times.
@@ -30,6 +32,7 @@ export interface AmbiencePlayer { x: number; z: number; speed: number; vehicle: 
 export interface AmbienceOptions { campus: Campus; places: Places; shops: Shop[]; input: Input; weather: Weather }
 
 const KEY = 'daiict-verse:audio';
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** IST hours when the class bell rings: the period changes in the NPC bell schedule (src/npc/people.ts PERIODS). */
 const BELLS = [8, 9, 10, 11, 12, 14, 15, 16, 17];
 const ACADEMIC = ['lt1', 'lt2', 'lt3', 'cep', 'lab'];
@@ -46,6 +49,8 @@ export class Ambience {
   private debug: HTMLElement | null = null;
   private bellBtn: HTMLButtonElement | null = null;
   private stepAcc = 0;
+  private lastSpeed = 0;
+  private accel = 0;
   private envT = 0;
   private birdIn = 3;
   private peacockIn = 12;
@@ -156,6 +161,12 @@ export class Ambience {
       if (this.debug) { if ((this.envT -= dt) <= 0) { this.envT = 0.25; this.updateEnvironment(p, sky, playing); } this.renderDebug(); }
       return;
     }
+
+    // Riding: tyre roll, freewheel, engine. Smoothed acceleration tells pedalling/throttle from coasting/braking.
+    const a = dt > 0 ? (p.speed - this.lastSpeed) / dt : 0;
+    this.lastSpeed = p.speed;
+    this.accel += (clamp(a, -15, 15) - this.accel) * Math.min(1, dt * 6);
+    s.ride({ vehicle: playing ? p.vehicle : 'foot', speed: p.speed, accel: this.accel, surface: p.vehicle === 'foot' ? this.surface : this.surfaceAt(p.x, p.z) });
 
     // Footsteps: one per stride; strides get longer when running.
     if (playing && p.vehicle === 'foot' && p.speed > 0.4) {

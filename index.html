@@ -62,12 +62,14 @@
   <main id="hud" hidden>
     <div class="topbar">
       <div class="topbar-right">
-        <div id="radio-slot"></div>
         <div class="clock"><span id="campus-clock">--:--:--</span></div>
       </div>
     </div>
     <div class="bottom-left">
-      <div id="speedo" class="speedo" aria-live="off"><strong id="speedo-val">0</strong><small>km/h</small><span id="speedo-mode">🚶 Walking</span></div>
+      <div class="speed-row">
+        <div id="speedo" class="speedo" aria-live="off"><strong id="speedo-val">0</strong><small>km/h</small><span id="speedo-mode">🚶 Walking</span></div>
+        <div id="radio-slot"></div>
+      </div>
       <div class="place-card"><small>YOU'RE NEAR</small><strong id="place">DA-IICT campus</strong></div>
     </div>
     <div id="minimap-card">

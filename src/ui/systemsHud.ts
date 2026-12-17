@@ -14,6 +14,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** DOM for the Phase 5 systems: status chip, quest tracker, toasts, E prompt, race timer, shop and events. */
 export class SystemsHud {
   private status: HTMLDivElement;
+  /** Level, ₹ and XP; the quest line sits under it in the same card. */
+  private statMain: HTMLDivElement;
   private tracker: HTMLDivElement;
   /** Compact card under the status chip; main.ts moves the tour and waypoint chips in here. */
   readonly infoSlot: HTMLDivElement;
@@ -40,11 +42,12 @@ export class SystemsHud {
     // Top-left column: status card, then one compact card holding the quest + tour + waypoint lines.
     const stack = el('div', 'hud-stack');
     this.status = el('div', 'sys-status', stack);
+    this.statMain = el('div', 'sys-stat-main', this.status);
     this.infoSlot = el('div', 'hud-info', stack);
-    this.tracker = el('div', 'sys-tracker', this.infoSlot);
+    this.tracker = el('div', 'sys-tracker sys-qline', this.status); // one quest line at the bottom of the level card (owner 2026-12-17)
     this.tracker.hidden = true;
     this.tracker.setAttribute('role', 'button');
-    this.tracker.title = 'Tap to switch quest';
+    this.tracker.title = 'Quests & games (Q)';
     this.tracker.addEventListener('click', () => this.onTracker?.());
     this.toasts = el('div', 'sys-toasts');
     this.toasts.setAttribute('aria-live', 'polite');
@@ -82,7 +85,7 @@ export class SystemsHud {
   }
 
   setStatus(level: string, progress: number, xpText: string, rupees: number) {
-    this.setHtml(this.status, `<strong class="sys-level">${esc(level)}</strong>
+    this.setHtml(this.statMain, `<strong class="sys-level">${esc(level)} <kbd title="Quests & games">Q</kbd></strong>
       <div class="sys-rupees">₹${rupees}</div>
       <div class="sys-xpbar"><i style="width:${Math.round(progress * 100)}%"></i></div>
       <span class="sys-xp">${esc(xpText)}</span>`);
@@ -90,7 +93,10 @@ export class SystemsHud {
 
   setTracker(t: { title: string; step: string; extra?: string; of?: string } | null) {
     this.tracker.hidden = !t;
-    if (t) this.setHtml(this.tracker, `<small>QUEST${t.of ? ` ${esc(t.of)}` : ''} · ${esc(t.title.toUpperCase())}${t.of ? '<b>⇄</b>' : ''}</small><strong>${esc(t.step)}</strong>${t.extra ? `<em>${esc(t.extra)}</em>` : ''}`);
+    if (t) {
+      this.setHtml(this.tracker, `📍 ${esc(t.step)}${t.extra ? ` <em>· ${esc(t.extra)}</em>` : ''}`);
+      this.tracker.title = `${t.title}: ${t.step}${t.extra ? ` · ${t.extra}` : ''} (Q for quests & games)`;
+    }
     this.tracker.classList.toggle('multi', !!t?.of);
   }
 

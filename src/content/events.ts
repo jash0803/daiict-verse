@@ -35,9 +35,9 @@ export interface EventDef {
 export const EVENTS: EventDef[] = [
   {
     id: 'synapse', name: 'Synapse', icon: '🎉', color: '#d6336c',
-    blurb: 'The cultural fest. Stage, lights, DJ night at the OAT.',
+    blurb: 'The cultural fest. DJ set at the OAT, pronite on the Ground: CO2, confetti, #DAkaTyohaar.',
     dates: [{ from: '02-20', to: '02-23' }],
-    window: [17, 24], place: 'oat', crowd: { share: 0.6, radius: 14 },
+    window: [17, 24], place: 'oat', placeName: 'OAT & Ground', crowd: { share: 0.6, radius: 14 },
     lines: [
       'Synapse aa gaya, ab padhai band!',
       'DJ night ke liye pass liya?',
@@ -45,8 +45,11 @@ export const EVENTS: EventDef[] = [
       'Pro-show ka artist kaun hai is baar?',
       'Fest tee pehen ke aana, photo khinchwani hai.',
       'Kal 8:30 ka lecture? Haha. Nahi.',
+      '#DAkaTyohaar! Pronite Ground pe hai, chal jaldi.',
+      'CO2 blast hua aur confetti sar pe. Best night.',
+      'Hungrito gully mein maggi khatam? Phir se?',
     ],
-    stickers: ['🎉', '🎤', '🎧', '✨', '🔥'],
+    stickers: ['🎉', '🎤', '🎧', '✨', '🔥', '🎊'],
   },
   {
     id: 'navratri', name: 'Tarang', icon: '🪔', color: '#e8590c',
@@ -77,15 +80,19 @@ export const EVENTS: EventDef[] = [
     stickers: ['📚', '☕', '😵', '📝'],
   },
   {
-    id: 'concours', name: 'Concours', icon: '🏆', color: '#2b8a3e',
-    blurb: 'The sports fest. Matches on the Ground and the courts all day.',
-    dates: [{ from: '01-24', to: '01-27' }],
-    window: [7, 19], place: 'ground', crowd: { share: 0.5, radius: 24 },
+    id: 'concours', name: 'Concours', icon: '🏆', color: '#1b2a4a',
+    blurb: 'The inter-university sports fest. Matches on the Ground and the courts all day, night games under the floodlights.',
+    // Concours 2019: 7–10 Nov; 2025: 6–9 Nov (daiict.ac.in/news/6942). Exact days change every year.
+    dates: [{ from: '11-06', to: '11-09' }],
+    window: [7, 23], place: 'ground', crowd: { share: 0.5, radius: 24 },
     lines: [
-      'Final mein A wing vs D wing. Popcorn ready.',
+      'Final mein DAU vs Ahmedabad Uni. Popcorn ready.',
       'Umpire biased hai, likh ke le lo.',
       'Jersey ka number 7 lena tha, mil gaya 69.',
       'Chal, ek over toh khel le.',
+      'Army band ka bagpipe suna? Goosebumps aa gaye.',
+      'Raat ko volleyball court pe khade rehne ki bhi jagah nahi.',
+      'Floodlights on, football abhi khatam nahi hua.',
     ],
     stickers: ['🏆', '🏏', '⚽', '🥇'],
   },

@@ -210,7 +210,7 @@ if (import.meta.env.DEV) Object.assign(window, { __verse: { player, cam, collisi
 const labels = new Labels($('labels'), world.labels);
 const mess = new Mess($('labels'), camera, systems.places); // ?mess=lunch|sat:dinner|old
 const guide = new InfoCard({ campus, camera, canvas, hud: $('hud'), places: systems.places, shops: systems.shops, waypoint, career: systems.career, input, toast: (t, i) => systems.ui.toast(t, i) }); // ?guide=<place>|tour
-systems.ui.infoSlot.append($('tour-chip'), $('waypoint-chip')); // one compact card under the status chip
+const mmNav = Object.assign(document.createElement('div'), { id: 'mm-nav' }); $('discovered').before(mmNav); mmNav.append($('tour-chip'), $('waypoint-chip'), $('discovered')); // distance row under the minimap
 const radio = new Radio($('radio-slot'));
 const ambience = new Ambience({ campus, places: systems.places, shops: systems.shops, input, weather }); // ?audio=1 meter
 const raycaster = new THREE.Raycaster();
