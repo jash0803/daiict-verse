@@ -3,6 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { distToPolyline, mulberry32, pointInRing, ringBounds, type Ring, type Vec2 } from './geo';
 import type { Building, Campus } from './types';
 import { buildItems, type BuiltItems } from '../buildings';
+import { buildTrees, type TreeSpot, type TreesResult } from './trees';
+import { addLawnDetail, buildWearMap } from './groundDetail';
+import { buildClutter } from './clutter';
+import { makeGround } from './ground';
 
 /** Shape in the XY plane where y = -z, so rotateX(-PI/2) lays it on the ground with extrusion going up. */
 function toShape(ring: Ring, holes: Ring[] = []): THREE.Shape {
@@ -64,11 +68,13 @@ export interface CampusWorld {
   labels: { name: string; pos: THREE.Vector3; height: number }[];
   cameraBlockers: THREE.Object3D[];
   items: BuiltItems;
-  /** Tree positions (x, z, scale); squirrels climb these. */
+  /** Climbable tree positions (x, z, scale); squirrels climb these. */
   trees: TreeSpot[];
+  /** Every tree's blob-shadow spot, with its global tree id (Quality thins by id). */
+  treeShade: TreesResult['shade'];
 }
 
-export interface TreeSpot { x: number; z: number; s: number }
+export type { TreeSpot };
 
 export function buildCampus(campus: Campus): CampusWorld {
   const group = new THREE.Group();
@@ -82,12 +88,12 @@ export function buildCampus(campus: Campus): CampusWorld {
   // ---------- ground ----------
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(1400, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: '#b8a77a' }), // dry Gandhinagar scrub outside the wall
+    addLawnDetail(new THREE.MeshLambertMaterial({ color: '#b8a77a' }), { bare: 0.6, paths: false }), // dry Gandhinagar scrub outside the wall
   );
   ground.receiveShadow = true;
   group.add(ground);
 
-  const campusLawn = new THREE.Mesh(flatGeometry(campus.boundary, [], 0.02), new THREE.MeshLambertMaterial({ color: '#9fae6a' }));
+  const campusLawn = new THREE.Mesh(flatGeometry(campus.boundary, [], 0.02), addLawnDetail(new THREE.MeshLambertMaterial({ color: '#9fae6a' }), { bare: 0.15 }));
   campusLawn.receiveShadow = true;
   group.add(campusLawn);
 
@@ -110,7 +116,7 @@ export function buildCampus(campus: Campus): CampusWorld {
     }
   }
   if (areaGeoms.length) {
-    const m = new THREE.Mesh(mergeGeometries(areaGeoms), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const m = new THREE.Mesh(mergeGeometries(areaGeoms), addLawnDetail(new THREE.MeshLambertMaterial({ vertexColors: true }), { bare: 0.3 }));
     m.receiveShadow = true;
     group.add(m);
   }
@@ -270,63 +276,14 @@ export function buildCampus(campus: Campus): CampusWorld {
   const keepClear = [...campus.buildings.filter((b) => b.kind !== 'roof').map((b) => b.footprint), ...solids];
   const trees = buildTrees(campus, keepClear);
   group.add(trees.group);
+  buildWearMap(campus, trees.shade); // scuffed path edges + bare soil under canopies (world/groundDetail.ts)
+  // Shrub beds by walls and walkways, rocks in the scrub (world/clutter.ts). Shrubs are solid.
+  const doors = [...items.results.values()].flatMap((r) => (r.doors ?? []).map((d) => d.pos));
+  const clutter = buildClutter({ campus, solids: keepClear, doors, groundAt: makeGround(campus) });
+  group.add(clutter.group);
+  solids.push(...clutter.colliders);
 
-  return { group, solids, labels, cameraBlockers, items, trees: trees.spots };
-}
-
-function buildTrees(campus: Campus, solids: Ring[]): { group: THREE.Group; spots: TreeSpot[] } {
-  const rand = mulberry32(2001); // DA-IICT founded 2001
-  const spots: TreeSpot[] = [];
-  const clear = (x: number, z: number, pad: number) => {
-    if (!pointInRing(x, z, campus.boundary)) return false;
-    if (campus.gate && distToPolyline(x, z, campus.gate.points) < 20) return false; // keep the gate apron clear
-    for (const s of solids) if (pointInRing(x, z, s)) return false;
-    for (const p of campus.paths) if (distToPolyline(x, z, p.points) < p.width / 2 + pad) return false;
-    for (const a of campus.areas) if ((a.kind === 'pitch' || a.kind === 'water' || a.kind === 'parking') && pointInRing(x, z, a.ring)) return false;
-    return true;
-  };
-  for (const a of campus.areas) {
-    if (a.kind !== 'wood' && a.kind !== 'garden') continue;
-    const { minX, maxX, minZ, maxZ } = ringBounds(a.ring);
-    const area = (maxX - minX) * (maxZ - minZ);
-    const n = Math.floor(area / (a.kind === 'wood' ? 55 : 160));
-    for (let i = 0; i < n; i++) {
-      const x = minX + rand() * (maxX - minX), z = minZ + rand() * (maxZ - minZ);
-      if (pointInRing(x, z, a.ring) && clear(x, z, 1.2)) spots.push({ x, z, s: 0.7 + rand() * 0.7 });
-    }
-  }
-  // Avenue trees along footpaths.
-  for (const p of campus.paths) {
-    if (p.kind !== 'footway' && p.kind !== 'service') continue;
-    for (let i = 1; i < p.points.length; i++) {
-      const [ax, az] = p.points[i - 1], [bx, bz] = p.points[i];
-      const len = Math.hypot(bx - ax, bz - az);
-      for (let t = 6; t < len; t += 11) {
-        const side = rand() < 0.5 ? -1 : 1;
-        const off = p.width / 2 + 2.2;
-        const x = ax + ((bx - ax) * t) / len + (-(bz - az) / len) * off * side;
-        const z = az + ((bz - az) * t) / len + ((bx - ax) / len) * off * side;
-        if (rand() < 0.6 && clear(x, z, 1)) spots.push({ x, z, s: 0.8 + rand() * 0.5 });
-      }
-    }
-  }
-
-  const g = new THREE.Group();
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6).translate(0, 1.2, 0), new THREE.MeshLambertMaterial({ color: '#6b4a34' }), spots.length);
-  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.9, 0).translate(0, 3.6, 0), new THREE.MeshLambertMaterial({ color: '#ffffff' }), spots.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  const greens = ['#4f7a3a', '#5d8a3f', '#6b9445', '#45703a', '#7a9a4a'].map((c) => new THREE.Color(c));
-  spots.forEach((t, i) => {
-    q.setFromEuler(e.set(0, rand() * Math.PI * 2, 0));
-    m.compose(v.set(t.x, 0, t.z), q, sc.set(t.s, t.s * (0.9 + rand() * 0.4), t.s));
-    trunk.setMatrixAt(i, m);
-    crown.setMatrixAt(i, m);
-    crown.setColorAt(i, greens[Math.floor(rand() * greens.length)]);
-  });
-  trunk.castShadow = crown.castShadow = true;
-  crown.receiveShadow = true;
-  g.add(trunk, crown);
-  return { group: g, spots };
+  return { group, solids, labels, cameraBlockers, items, trees: trees.spots, treeShade: trees.shade };
 }
 
 export function nearestLabel(labels: CampusWorld['labels'], x: number, z: number, maxDist: number) {

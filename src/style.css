@@ -55,6 +55,15 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
 .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; padding: 0; transition: transform 0.12s; }
 .swatch:hover { transform: scale(1.1); }
 .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--brick); }
+form .look-row label.look-title { display: block; margin: 0; }
+.batch-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: 0.9; }
+#batch {
+  padding: 5px 28px 5px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); color: inherit; font: 700 14px 'DM Sans', sans-serif;
+  background: rgba(255, 255, 255, 0.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23f6efe2'/%3E%3C/svg%3E") no-repeat right 10px center;
+  appearance: none; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+#batch:focus { outline: none; border-color: #f0b48a; }
+#batch option { color: #1c1511; }
 .entry-actions { margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .primary { background: var(--brick); color: #fff; border: 0; border-radius: 999px; padding: 14px 26px; font: 700 15px 'DM Sans', sans-serif; cursor: pointer; }
 .primary:hover { filter: brightness(1.08); }
@@ -105,7 +114,9 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
 }
 .mm-foot kbd { font: 600 13px 'DM Sans', sans-serif; border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 7px; padding: 3px 8px; }
 #discovered { position: absolute; right: 14px; bottom: 14px; width: 240px; padding-left: 4px; color: #fff; font: 600 13px 'DM Sans', sans-serif; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
-.rides { position: absolute; right: 14px; bottom: 300px; display: flex; gap: 8px; }
+.rides { position: absolute; right: 14px; bottom: 300px; display: flex; gap: 6px; width: 240px; } /* same width as #minimap-card */
+.rides .bike { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.rides .bike[hidden] { display: none; }
 /* Under the minimap, one line: the 📍 waypoint distance (the tour also drives the waypoint), then the discovered count.
    The tour's own "3/11 · stop" chip isn't shown in the HUD (owner, 2026-12-17: "just the distance"). */
 #mm-nav { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; white-space: nowrap; }
@@ -117,9 +128,9 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
 .speedo small { font: 600 11px 'DM Sans', sans-serif; opacity: 0.7; }
 .speedo span { grid-column: 1 / -1; font: 600 11px 'DM Sans', sans-serif; opacity: 0.75; margin-top: 2px; }
 .speedo.fast strong { color: var(--brick); }
-.bike { padding: 10px 14px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
+.bike { padding: 7px 10px; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
 .bike.on { background: var(--brick); color: #fff; }
-.bike kbd { font: inherit; opacity: 0.6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.bike kbd { font: inherit; opacity: 0.6; border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; margin-left: 2px; }
 .help { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; padding: 8px 14px; font-size: 12px; opacity: 0.85; white-space: nowrap; }
 
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
@@ -147,8 +158,8 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   .mm-foot { font-size: 12px; padding: 7px 10px; }
   .mm-north { font-size: 12px; }
   #discovered { font-size: 11px; text-align: right; }
-  .rides { right: 14px; bottom: 226px; gap: 6px; }
-  .rides .bike { padding: 8px 10px; }
+  .rides { right: 14px; bottom: 226px; gap: 6px; width: 170px; }
+  .rides .bike { padding: 6px 6px; font-size: 11px; }
   .rides .bike kbd { display: none; }
   .bottom-left { gap: 6px; }
   .speedo { min-width: 0; padding: 5px 10px; }
@@ -167,8 +178,8 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   /* One line under the minimap: 📍 distance, then the discovered count. */
   body #mm-nav { bottom: 8px; right: 14px; gap: 5px; }
   body #hud #mm-nav > #waypoint-chip { font-size: 9px; padding: 1px 6px; }
-  body .rides { bottom: 152px; gap: 6px; }
-  body .rides .bike { width: 42px; height: 42px; padding: 0; font-size: 18px; display: grid; place-items: center; }
+  body .rides { bottom: 152px; gap: 6px; width: auto; }
+  body .rides .bike { flex: none; width: 42px; height: 42px; padding: 0; font-size: 18px; display: grid; place-items: center; }
   body .rides .bike span, body .rides .bike kbd { display: none; }
   body #waypoint-chip { right: 112px; bottom: 152px; height: 42px; display: flex; align-items: center; padding: 0 12px; }
   body #waypoint-chip[hidden] { display: none; }
@@ -189,8 +200,10 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body .hud-stack { top: 62px; }
   body .sys-toasts { max-width: calc(100vw - 180px); } /* right column, beside the 150px level card */
   /* Events: round pulsing badge on the right, under the clock/settings row (the left column is full). */
-  body .sys-events-btn { left: auto; right: 12px; top: 62px; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; }
-  body .sys-events-btn span:not(.ico) { display: none; }
+  /* …with the Clubs badge under it. The pair leaves the left stack and pins to the right edge. */
+  body .hud-actions { position: fixed; right: 12px; top: 62px; gap: 8px; }
+  body .sys-events-btn, body .sys-clubs-btn { flex: none; min-height: 0; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; }
+  body .sys-events-btn span:not(.ico), body .sys-clubs-btn span:not(.ico) { display: none; }
   body .sys-prompt { bottom: 132px; }
 }
 .stats { position: fixed; top: 70px; left: 14px; z-index: 20; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.7); color: #9f9; font: 600 12px ui-monospace, monospace; }
@@ -204,9 +217,10 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body #hud .topbar-right .clock { padding: 7px 8px; font-size: 12px; border-radius: 10px; }
   body #hud .settings-btn { width: 32px; height: 32px; font-size: 15px; border-radius: 10px; }
   /* level/quest card: compact, tucked into the very top-left corner beside the top bar (owner 2026-12-17) */
-  body #hud .sys-events-btn { top: 50px; right: 10px; width: 38px; height: 38px; }
-  body #hud .sys-events-btn .ico { font-size: 18px; }
-  body #hud .sys-toasts { top: 96px; right: 10px; }
+  body #hud .hud-actions { top: 50px; right: 10px; gap: 6px; }
+  body #hud .sys-events-btn, body #hud .sys-clubs-btn { width: 38px; height: 38px; }
+  body #hud .sys-events-btn .ico, body #hud .sys-clubs-btn .ico { font-size: 18px; }
+  body #hud .sys-toasts { top: 140px; right: 10px; }
   body #hud .hud-stack { top: 10px; left: 10px; gap: 6px; }
   body #hud .sys-status { width: 150px; padding: 6px 9px 7px; border-radius: 10px; }
   body #hud .sys-stat-main { gap: 4px 6px; }

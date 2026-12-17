@@ -3,10 +3,15 @@ import './settings.css';
 
 /** Every keyboard shortcut in the game, shown in its own ⌨️ sheet. */
 const KEYS: [string, string][] = [
-  ['W A S D / ←↑↓→', 'Move'], ['Shift', 'Run / boost'], ['Drag', 'Look around'], ['Scroll', 'Zoom'],
-  ['C', 'Cycle on / off (takes a parked cycle if you stand by one)'], ['V', 'Scooter on / off'], ['I', 'Interact, shop, start race'], ['F', 'Info about the building you\'re near'],['E', 'Events & festivals'],
-  ['M', 'Campus map'], ['P', 'Photo mode'], ['R', 'Radio play / pause'], ['Esc', 'Close panels'],
-  ['T', 'Cycle morning, afternoon, evening, night and real time'], ['?', 'This list of shortcuts'],
+  ['W A S D / ←↑↓→', 'Move'], ['Shift', 'Run / boost'], ['Space', 'Jump (on foot) · bell / horn (on a cycle or scooter)'],
+  ['Drag', 'Look around'], ['Scroll', 'Zoom'],
+  ['E', 'Interact, shop, start a race or minigame'], ['Tab', 'Info about the building you\'re near'],
+  ['C', 'Cycle on / off (takes a parked cycle if you stand by one)'], ['V', 'Scooter on / off (takes a parked scooter if you stand by one)'],
+  ['M', 'Campus map'], ['Q', 'Quests & games'], ['J', 'Events & festivals'], ['K', 'Clubs'], ['P', 'Photo mode'], ['R', 'Radio play / pause'],
+  ['G', 'Throw colour (during Holi)'],
+  ['T', 'Cycle morning, afternoon, evening, night and real time'], ['Esc', 'Close a panel · open settings if none is open'],
+  ['?', 'This list of shortcuts'],
+  ['Minigames', ''], ['←→↑↓ / W A S D', 'Move or aim'], ['Space / Enter', 'Shoot, hit, throw'], ['Esc ', 'Quit the minigame'],
 ];
 
 const TIMES = [
@@ -55,7 +60,7 @@ export class Settings {
     this.keys.innerHTML = `
       <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
         <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><button type="button" class="settings-x" aria-label="Close">✕</button></header>
-        <dl class="settings-keys">${KEYS.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl>
+        <dl class="settings-keys">${KEYS.map(([k, v]) => (v ? `<dt><kbd>${k.trim()}</kbd></dt><dd>${v}</dd>` : `<dt class="settings-keys-head">${k}</dt>`)).join('')}</dl>
       </div>`;
     document.body.append(this.keys);
     this.keys.addEventListener('click', (e) => { if (e.target === this.keys) this.hideKeys(); });
@@ -107,6 +112,8 @@ export class Settings {
   }
 
   toggle() { this.open ? this.hide() : this.show(); }
+  /** True while the ⌨️ shortcuts sheet is showing. */
+  get keysOpen() { return !this.keys.hidden; }
 
   private showKeys() {
     this.hide();

@@ -4,7 +4,7 @@ import type { Career } from './progress';
 import { FB_IDS, LT_IDS, type Place, type Places } from './places';
 import { istDay, save, type SaveData } from './save';
 
-type StepKind = 'arrive' | 'interact' | 'stay' | 'buy' | 'race';
+type StepKind = 'arrive' | 'interact' | 'stay' | 'buy';
 interface StepDef {
   kind: StepKind;
   /** Place ids that satisfy this step (any one of them). */
@@ -15,8 +15,6 @@ interface StepDef {
   window?: [number, number];
   /** Item id that must be bought (kind 'buy'); any item if unset. */
   item?: string;
-  /** Race id (kind 'race'). */
-  race?: string;
   /** Extra XP on completing this step. */
   bonus?: (hour: number) => number;
 }
@@ -54,7 +52,6 @@ export const QUESTS: QuestDef[] = [
   },
   { id: 'night-owl', text: QUEST_TEXT.nightOwl, daily: true, freeRoam: true, reward: { xp: 60, rupees: 0 }, steps: [{ kind: 'buy', targets: () => ['nescafe'], item: 'coffee', window: [22, 4] }] },
   { id: 'oat', text: QUEST_TEXT.oat, freeRoam: true, reward: { xp: 40, rupees: 20 }, steps: [{ kind: 'stay', targets: () => ['oat'], secs: 30 }] },
-  { id: 'gate-dash', text: QUEST_TEXT.gateDash, freeRoam: true, reward: { xp: 80, rupees: 40 }, steps: [{ kind: 'race', targets: () => ['gate'], race: 'gate' }] },
 ];
 
 export interface TrackedStep { quest: QuestDef; step: number; text: string; targets: Place[] }
@@ -69,12 +66,6 @@ export class Quests {
       for (const q of this.active()) {
         const s = q.steps[this.state(q).step];
         if (s.kind === 'buy' && s.targets(this.data).includes(shop) && (!s.item || item.includes(s.item)) && inWindow(this.hour, s.window)) this.advance(q);
-      }
-    });
-    bus.on('raceFinish', ({ id }) => {
-      for (const q of this.active()) {
-        const s = q.steps[this.state(q).step];
-        if (s.kind === 'race' && s.race === id) this.advance(q);
       }
     });
   }

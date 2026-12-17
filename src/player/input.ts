@@ -16,6 +16,7 @@ export class Input {
   constructor(private el: HTMLElement, private stick: HTMLElement, private knob: HTMLElement) {
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (e.code === 'Tab') e.preventDefault(); // Tab is the info-card key, not focus navigation
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
     });

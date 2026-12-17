@@ -15,7 +15,7 @@
  *    registration table, both on the east shoulder,
  *  - a pack of instanced runners in white tees and bibs: out on the west half, back on the east half (keep left),
  *    looping smoothly round the U-turn and the arch,
- *  - **Run it yourself**: a start ring just south of the arch. Tap or press I for a 3-2-1 flag-off, run to the U-turn,
+ *  - **Run it yourself**: a start ring just south of the arch. Tap or press E for a 3-2-1 flag-off, run to the U-turn,
  *    then back through the arch. The finish time maps to a position out of ~1,500 runners. Top 3 is a podium finish (₹ prize).
  *    On foot only: hopping on a cycle or scooter disqualifies you. Best time is saved locally.
  * The student NPC crowd stays inside the gate (NPCs can't leave campus) and watches from there.
@@ -416,7 +416,7 @@ export function build(ctx: EventContext): EventStage {
   const hudPrompt = document.querySelector<HTMLElement>('.sys-prompt');
   const btn = document.createElement('button');
   btn.className = 'sys-prompt';
-  btn.innerHTML = `<kbd>I</kbd> 🏃 ${TEXT.prompt}`;
+  btn.innerHTML = `<kbd>E</kbd> 🏃 ${TEXT.prompt}`;
   btn.hidden = true;
   (hudPrompt?.parentElement ?? hud).appendChild(btn);
   const pill = document.createElement('div');
@@ -475,7 +475,7 @@ export function build(ctx: EventContext): EventStage {
     if (first) ctx.career.earn(pos === 1 ? 150 : pos === 2 ? 100 : pos === 3 ? 75 : 20, pos <= 3 ? `Youth Run podium #${pos}` : 'Youth Run finisher');
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.code !== 'KeyI' || btn.hidden || e.repeat) return;
+    if (e.code !== 'KeyE' || btn.hidden || e.repeat) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     start();
   };

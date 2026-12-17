@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInRing, type Ring, type Vec2 } from '../world/geo';
+import { addGroundAO } from '../world/ao';
 
 // ---------------------------------------------------------------- palette & materials
 /** DA-IICT palette: beige/cream plaster with darker concrete bands (decided in the spec). */
@@ -44,20 +45,57 @@ export function mat(key: MatKey): THREE.MeshLambertMaterial {
   let m = materials.get(key);
   if (!m) {
     m = new THREE.MeshLambertMaterial({ color: PALETTE[key] });
+    if (key !== 'glass') addGroundAO(m); // contact darkening at wall bases (world/ao.ts)
+    else addWindowGlow(m);
     materials.set(key, m);
   }
   return m;
 }
-/** Windows glow warm at night. Called by main.ts when day/night changes. */
-export function setNight(night: number) {
+/**
+ * Windows at night: each window (roughly a 3 m x 3.5 m wall cell) is lit or dark on its own, with warm bulbs or cool
+ * tube lights. Fewer stay lit as the night wears on, and every window re-rolls every few minutes. No extra draws.
+ */
+const windowGlow = { uLitShare: { value: 0.7 }, uGlow: { value: 0 }, uClock: { value: 0 } };
+function addWindowGlow(m: THREE.MeshLambertMaterial) {
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, windowGlow);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWinPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vWinPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uLitShare;
+uniform float uGlow;
+uniform float uClock;
+varying vec3 vWinPos;
+float winHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  {
+    vec3 cell = floor(vWinPos / vec3(3.0, 3.5, 3.0));
+    float h = winHash(cell);
+    float epoch = floor((uClock + h * 400.0) / 400.0);       // each window re-rolls every ~7 min, at its own time
+    float lit = step(winHash(cell + epoch * 7.13), uLitShare);
+    vec3 tint = mix(vec3(1.0, 0.78, 0.48), vec3(0.86, 0.93, 1.0), step(0.55, winHash(cell + 3.7))); // bulb vs tube light
+    totalEmissiveRadiance = tint * uGlow * (0.06 + 0.94 * lit) * (0.85 + 0.3 * winHash(cell + 1.3));
+  }`);
+  };
+  m.customProgramCacheKey = () => 'windowGlow';
+}
+
+/** Windows glow at night. Called by main.ts when day/night changes; `hour` (IST) sets how many are still lit. */
+export function setNight(night: number, hour = 21, clock = 0) {
   const g = mat('glass');
-  g.emissive.set('#ffcf8a');
-  g.emissiveIntensity = night * 0.55;
+  g.emissive.set('#ffffff');
+  windowGlow.uGlow.value = night * 0.75;
+  // ~75% lit in the evening, tailing off after midnight; a few night owls (and corridor lights) till dawn
+  const h = (hour + 24 - 12) % 24; // 0 = noon
+  windowGlow.uLitShare.value = h < 11 ? 0.75 : h < 13 ? 0.75 - (h - 11) * 0.2 : h < 17 ? 0.35 - (h - 13) * 0.05 : 0.15;
+  windowGlow.uClock.value = clock;
 }
 
 // ---------------------------------------------------------------- geometry bag
 /** One shared vertex-coloured material for all opaque item geometry campus-wide. */
-const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const solidMat = addGroundAO(new THREE.MeshLambertMaterial({ vertexColors: true }));
 /** Keys that get their own (shared) material instead of vertex colours, e.g. glass for the night glow. */
 const SEPARATE: MatKey[] = ['glass'];
 

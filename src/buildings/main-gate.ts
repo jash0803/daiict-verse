@@ -121,21 +121,14 @@ export const item: ItemModule = {
     leaf(exitLane.s0, exitLane.s1 - exitLane.s0, 1);
     leaf(entryLane.s1, entryLane.s1 - entryLane.s0, -1);
 
-    // ------------------------------------------------------------ boom barriers (entry closed, exit raised)
-    const boom = (baseZ: number, toward: number, len: number, raise: number) => {
-      const bx = -5.4;
-      bag.addColor('#d9d4c8', B(0.35, 1.0, 0.35, bx, 0.5 + 0.18, baseZ));
-      bag.add('yellow', B(0.38, 0.12, 0.38, bx, 1.12, baseZ));
-      const seg = len / 8;
-      for (let i = 0; i < 8; i++) {
-        const g = new THREE.BoxGeometry(0.08, 0.1, seg).translate(0, 0, toward * seg * (i + 0.5)).rotateX(-toward * raise).translate(bx, 1.05, baseZ);
-        bag.add(i % 2 ? 'white' : 'red', g);
-      }
-      if (raise < 0.1) bag.addColor('#d9d4c8', B(0.06, 1.0, 0.06, bx, 0.5, baseZ + toward * (len - 0.1))); // rest post
-      colliders.push(rect(bx - 0.2, bx + 0.2, baseZ - 0.2, baseZ + 0.2));
-    };
-    boom(mz, 1, entryLane.s1 - mz - 0.2, 0);
-    boom(exitLane.s0 + 0.15, 1, median.s0 - exitLane.s0 - 0.3, 1.25);
+    // ------------------------------------------------------------ boom barriers: posts here; the red/white arms are
+    // separate meshes that src/systems/gateCheck.ts raises after the ID check (layout shared via gateLayout()).
+    for (const bm of gateLayout(campus)!.booms) {
+      bag.addColor('#d9d4c8', B(0.35, 1.0, 0.35, bm.x, 0.5 + 0.18, bm.s));
+      bag.add('yellow', B(0.38, 0.12, 0.38, bm.x, 1.12, bm.s));
+      bag.addColor('#d9d4c8', B(0.06, 1.0, 0.06, bm.x, 0.5, bm.s + bm.len - 0.1)); // rest post
+      colliders.push(rect(bm.x - 0.2, bm.x + 0.2, bm.s - 0.2, bm.s + 0.2));
+    }
 
     // ------------------------------------------------------------ guard cabin (right side, straddles the gate line)
     {
@@ -272,6 +265,32 @@ export const item: ItemModule = {
  * Where a fresh entry starts: on the approach road outside the gate, facing in.
  * Uses the same local frame as the build above (+x outward, s along the gate line).
  */
+/**
+ * The gate's local frame and boom-barrier layout, shared with src/systems/gateCheck.ts. Same numbers as build() above
+ * (local +x = outward, +s = along the gate line north -> south, origin = the OSM gate node).
+ */
+export function gateLayout(campus: Campus) {
+  const pts = campus.gate?.points;
+  if (!pts || pts.length < 2) return null;
+  const first = pts[0], last = pts[pts.length - 1];
+  const O: Vec2 = pts.length > 2 ? pts[1] : [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+  const dl = Math.hypot(last[0] - first[0], last[1] - first[1]);
+  const th = Math.atan2((last[0] - first[0]) / dl, (last[1] - first[1]) / dl);
+  const c = Math.cos(th), s = Math.sin(th);
+  const toWorld = ([x, z]: Vec2): Vec2 => [O[0] + x * c + z * s, O[1] - x * s + z * c];
+  const toLocal = ([wx, wz]: Vec2): Vec2 => { const dx = wx - O[0], dz = wz - O[1]; return [dx * c - dz * s, dx * s + dz * c]; };
+  const sN = toLocal(first)[1], sS = toLocal(last)[1];
+  const cabS1 = sN + 2.7, PN = { s: cabS1 + 0.85, w: 1.4 }, PS = { s: sS - 0.65, w: 1.3 };
+  const exitLane = { s0: PN.s + PN.w / 2, s1: -2.9 }, median = { s0: -2.9, s1: -1.5 }, entryLane = { s0: -1.5, s1: PS.s - PS.w / 2 };
+  const mz = (median.s0 + median.s1) / 2;
+  /** Boom arms: pivot at local (x, 1.05, s), arm runs `len` m towards +s. */
+  const booms = [
+    { x: -5.4, s: mz, len: entryLane.s1 - mz - 0.2 },
+    { x: -5.4, s: exitLane.s0 + 0.15, len: median.s0 - exitLane.s0 - 0.3 },
+  ];
+  return { O, th, toWorld, toLocal, sN, sS, booms };
+}
+
 export function gateSpawn(campus: Campus): { pos: Vec2; heading: number } | null {
   const pts = campus.gate?.points;
   if (!pts || pts.length < 2) return null;

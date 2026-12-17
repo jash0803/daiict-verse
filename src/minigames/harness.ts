@@ -9,7 +9,6 @@
  *  - Event modules start games with the `verse:minigame` window event (`{ id, from, handled }`, see concours.ts
  *    and navratri.ts): if a module exists for `id`, the harness sets `handled`, cancels the event and starts it.
  *  - Debug: `?game=<id>` starts a game as soon as you enter campus; add `&score=<n>` to jump to its result card.
- *    `?game=demo` is a built-in 20 s tap game ("Samosa Snatch") for testing the harness itself.
  * Best scores live in localStorage `daiict-verse:minigames`, not in SaveData.
  */
 import type * as THREE from 'three';
@@ -179,8 +178,8 @@ export class Minigames {
   get active() { return this.state !== 'off'; }
   get current() { return this.state === 'off' ? null : this.id; }
 
-  has(id: string) { return id === 'demo' || fileOf(id) in MODULES; }
-  ids() { return ['demo', ...Object.keys(MODULES).map((k) => k.slice(2, -3).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))]; }
+  has(id: string) { return fileOf(id) in MODULES; }
+  ids() { return [...Object.keys(MODULES).map((k) => k.slice(2, -3).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))]; }
 
   /** Called after every finished round (E3's "Kaka approves" etc. hook in here). */
   onFinish(fn: (r: MinigameFinish) => void) { this.listeners.push(fn); }
@@ -205,7 +204,7 @@ export class Minigames {
     this.setTitle('⏳', TEXT.loading);
     this.hudEl.textContent = '';
     const ctx = this.context(id, from, token);
-    const load: Promise<MinigameModule> = id === 'demo' ? Promise.resolve({ create: demo }) : MODULES[fileOf(id)]();
+    const load: Promise<MinigameModule> = MODULES[fileOf(id)]();
     load.then(async (m) => {
       if (token !== this.token) return;
       const g = m.create(ctx);
@@ -456,55 +455,4 @@ function fit(g: CanvasRenderingContext2D, text: string, x: number, y: number, ma
   const w = g.measureText(text).width;
   if (w > max) { g.save(); g.translate(x, y); g.scale(max / w, 1); g.fillText(text, 0, 0); g.restore(); }
   else g.fillText(text, x, y);
-}
-
-// ---------- built-in test game: Samosa Snatch (?game=demo) ----------
-/** 20 s: tap the samosas before they go cold; 🌶 golden ones are +3, ☕ steals a second. DOM only, 0 draw calls. */
-function demo(ctx: MinigameContext): Minigame {
-  const ROUND = 20;
-  let left = ROUND, score = 0, spawnT = 0, hits = 0, misses = 0, ended = false;
-  const items: { el: HTMLElement; ttl: number; pts: number }[] = [];
-  const spawn = () => {
-    const r = ctx.root.getBoundingClientRect();
-    const roll = Math.random();
-    const pts = roll < 0.12 ? 3 : roll < 0.22 ? -1 : 1;
-    const el = ctx.root.appendChild(document.createElement('button'));
-    el.type = 'button';
-    el.className = 'mg-demo-item';
-    el.textContent = pts === 3 ? '🌶️' : pts < 0 ? '☕' : '🥟';
-    el.style.left = `${8 + Math.random() * 84}%`;
-    el.style.top = `${Math.max(14, 12 + Math.random() * 76)}%`;
-    if (r.height < 500) el.style.top = `${18 + Math.random() * 64}%`;
-    items.push({ el, ttl: 1.6 - Math.min(0.7, (ROUND - left) * 0.03), pts });
-  };
-  return {
-    name: 'Samosa Snatch', icon: '🥟', unit: 'samosas',
-    enter() { ctx.hud(`⏱ ${ROUND}s · 0`); ctx.toast('Garam samosa tap karo! ☕ mat chhuna.', '🥟'); },
-    update(dt, _t, input) {
-      if (ended) return;
-      left -= dt;
-      if ((spawnT -= dt) <= 0) { spawnT = 0.45 + Math.random() * 0.35; spawn(); }
-      for (const tap of input.taps) {
-        const i = items.findIndex((it) => it.el === tap.target);
-        if (i < 0) { misses++; continue; }
-        const it = items[i];
-        score = Math.max(0, score + it.pts);
-        if (it.pts > 0) hits++;
-        if (it.pts < 0) { left -= 1; ctx.toast('Chai spill! −1s', '☕'); }
-        it.el.classList.add(it.pts < 0 ? 'bad' : 'got');
-        setTimeout(() => it.el.remove(), 200);
-        items.splice(i, 1);
-      }
-      for (let i = items.length - 1; i >= 0; i--) {
-        if ((items[i].ttl -= dt) > 0) continue;
-        items[i].el.remove();
-        items.splice(i, 1);
-      }
-      ctx.hud(`⏱ ${Math.max(0, Math.ceil(left))}s · ${score}`);
-      if (left <= 0) { ended = true; ctx.finish(); }
-    },
-    exit() { for (const it of items) it.el.remove(); items.length = 0; },
-    score: () => ({ score, detail: `${hits} grabbed · ${misses} missed taps` }),
-    reward: (s) => ({ rupees: Math.min(40, s * 2), xp: 15 + Math.min(30, s) }),
-  };
 }

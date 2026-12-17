@@ -1,6 +1,27 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export interface Look { shirt: string; skin: string; pants: string }
+export interface Look { shirt: string; skin: string; pants: string; /** Graduating year, printed "CLASS OF …" on the hoodie's back. */ batch?: number }
+
+/** College-hoodie print on a shirt-coloured canvas: "DA-IICT / ESTD.2001" on the front, "CLASS OF / <year>" on the back. */
+function hoodiePrint(shirt: string, top: string, bottom: string, topSize: number, bottomSize: number, y: number) {
+  const W = 250, H = 280; // same aspect as the chest box face (0.5 × 0.56)
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = c.getContext('2d')!;
+  g.fillStyle = shirt; g.fillRect(0, 0, W, H);
+  const col = new THREE.Color(shirt);
+  const light = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b > 0.5; // white shirt gets navy ink
+  g.fillStyle = light ? '#1f2a44' : '#f4f1ea';
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.font = `900 ${topSize}px 'Arial Black', Impact, 'DM Sans', sans-serif`;
+  g.fillText(top, W / 2, y, W - 24);
+  g.font = `800 ${bottomSize}px 'Arial Black', Impact, 'DM Sans', sans-serif`;
+  g.fillText(bottom, W / 2, y + bottomSize + 10, W - 24);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return new THREE.MeshLambertMaterial({ map: tex });
+}
 export type Vehicle = 'foot' | 'cycle' | 'scooter';
 
 /** Per-mode movement feel: top speeds (m/s), acceleration, braking and steering. */
@@ -26,72 +47,147 @@ const CYCLE_SEAT = 0.98 + CYCLE_TYRE, SCOOTER_SEAT = 0.86 + SCOOTER_TYRE;
 export function makeCharacter(look: Look) {
   const root = new THREE.Group();
   const mat = (c: string) => new THREE.MeshLambertMaterial({ color: c });
+  const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
   const skin = mat(look.skin), shirt = mat(look.shirt), pants = mat(look.pants);
-  const shoe = mat('#2b2622'), hairM = mat('#2a1d16'), bagM = mat('#2e3b4e');
+  const shirtDark = mat(shade(look.shirt, 0.82)); // ribbed cuffs, waistband, pocket and hood lining
+  const pantsSeam = mat(shade(look.pants, 0.8));
+  const shoe = mat('#2b2622'), soleM = mat('#ecebe6'), hairM = mat('#1e1510'), eyeM = mat('#1a1411'), lipM = mat(shade(look.skin, 0.78));
+  const stringM = mat('#f1eee6');
 
-  const box = (w: number, h: number, d: number, m: THREE.Material, y = -h / 2, z = 0) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    mesh.position.set(0, y, z);
+  const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
+  const box = (w: number, h: number, d: number, m: THREE.Material, y = -h / 2, z = 0) => at(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), 0, y, z);
+  const rbox = (w: number, h: number, d: number, r: number, m: THREE.Material | THREE.Material[]) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), m);
+  /** A limb segment hanging down from its joint: capsule of total length `len`, slightly squashed front-to-back. */
+  const limb = (r: number, len: number, m: THREE.Material, depth = 1) => {
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 4, 10), m);
+    mesh.position.y = -len / 2; mesh.scale.z = depth;
     return mesh;
   };
+  const ball = (r: number, m: THREE.Material, ws = 12, hs = 10) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), m);
   const joint = (x: number, y: number, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
   // body: everything above the ground; bobs, leans and banks as a unit.
   const body = new THREE.Group();
   root.add(body);
 
+  // Hips: jeans with a belt line where the hoodie hem sits.
   const pelvis = joint(0, HIP_Y);
-  pelvis.add(box(0.44, 0.2, 0.26, pants, 0));
+  pelvis.add(at(rbox(0.38, 0.2, 0.24, 0.07, pants), 0, -0.01, 0));
   body.add(pelvis);
 
   const makeLeg = (x: number) => {
     const hip = joint(x, -0.04);
-    hip.add(box(0.19, THIGH, 0.2, pants));
+    hip.add(limb(0.095, THIGH + 0.04, pants, 1.05));
     const knee = joint(0, -THIGH);
-    knee.add(box(0.17, SHIN, 0.18, pants));
+    knee.add(ball(0.08, pants, 10, 8));
+    knee.add(limb(0.078, SHIN + 0.02, pants));
+    knee.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.088, 0.06, 10), pantsSeam), 0, -SHIN + 0.04, 0)); // hem
     const ankle = joint(0, -SHIN);
-    ankle.add(box(0.17, 0.08, 0.3, shoe, -0.04, -0.05));
+    // Sneaker: rounded upper on a white sole. `sole` is the planting reference (its box is measured every frame).
+    const sole = box(0.15, 0.08, 0.3, shoe, -0.04, -0.05);
+    sole.visible = false;
+    ankle.add(sole);
+    ankle.add(at(rbox(0.14, 0.085, 0.27, 0.04, shoe), 0, -0.035, -0.055));
+    ankle.add(at(rbox(0.152, 0.03, 0.3, 0.012, soleM), 0, -0.065, -0.05));
+    ankle.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.07, 10), shoe), 0, 0.0, 0)); // collar
     knee.add(ankle);
     hip.add(knee);
     pelvis.add(hip);
-    return { hip, knee, ankle };
+    return { hip, knee, ankle, sole };
   };
-  const legL = makeLeg(-0.12), legR = makeLeg(0.12);
+  const legL = makeLeg(-0.11), legR = makeLeg(0.11);
 
   // spine pivots at the waist so the chest can twist against the hips.
   const spine = joint(0, 0.08);
   pelvis.add(spine);
-  const chest = box(0.5, 0.56, 0.28, shirt, 0.28);
+  // The shirt is the DA-IICT college hoodie. Box faces: +x, −x, +y, −y, +z (back), −z (front, the nose side).
+  const batch = look.batch ?? new Date().getFullYear();
+  const front = hoodiePrint(look.shirt, 'DA-IICT', 'ESTD.2001', 58, 26, 112);
+  const back = hoodiePrint(look.shirt, 'CLASS OF', String(batch), 40, 72, 104);
+  // Torso: a rounded block, a little broader at the shoulders than the waist.
+  const torsoGeo = new RoundedBoxGeometry(0.46, 0.56, 0.25, 3, 0.07);
+  const tp = torsoGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < tp.count; i++) {
+    const k = 0.9 + 0.1 * THREE.MathUtils.clamp((tp.getY(i) + 0.28) / 0.56, 0, 1); // 0.9 at the hem → 1 at the shoulders
+    tp.setX(i, tp.getX(i) * k);
+  }
+  torsoGeo.computeVertexNormals();
+  const chest = at(new THREE.Mesh(torsoGeo, [shirt, shirt, shirt, shirt, back, front]), 0, 0.29, 0);
   spine.add(chest);
-  const bag = box(0.36, 0.42, 0.14, bagM, 0.3, 0.21);
-  spine.add(bag);
+  spine.add(at(rbox(0.43, 0.07, 0.25, 0.03, shirtDark), 0, 0.03, 0)); // ribbed hem
+  spine.add(at(rbox(0.3, 0.13, 0.025, 0.012, shirtDark), 0, 0.12, -0.128)); // kangaroo pocket
+  // Hood: a soft roll lying on the shoulders behind the neck, with drawstrings hanging down the front.
+  const hood = at(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.055, 8, 16, Math.PI * 1.35), shirt), 0, 0.57, 0.02);
+  hood.rotation.set(Math.PI / 2, 0, Math.PI * 0.82);
+  hood.scale.set(1.25, 1.15, 1);
+  spine.add(hood);
+  for (const sx of [-0.045, 0.045]) {
+    const str = at(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.17, 5), stringM), sx, 0.47, -0.132);
+    str.rotation.z = sx * 0.6;
+    spine.add(str, at(ball(0.012, stringM, 6, 4), sx * 1.1, 0.385, -0.133));
+  }
 
   const neck = joint(0, 0.58);
   spine.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), skin);
-  head.position.y = 0.17;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM);
-  hair.position.y = 0.21;
-  const nose = box(0.05, 0.06, 0.06, skin, 0.15, -0.17);
-  neck.add(head, hair, nose);
+  neck.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.066, 0.12, 10), skin), 0, 0.02, 0));
+  // Head: an egg (taller than wide), jaw, ears, eyes, brows, nose and mouth so it reads as a face, not a ball.
+  const head = at(ball(0.145, skin, 16, 12), 0, 0.2, 0);
+  head.scale.set(0.92, 1.12, 1);
+  const jaw = at(ball(0.11, skin, 12, 8), 0, 0.13, -0.035);
+  jaw.scale.set(1, 0.8, 1);
+  const face = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const ear = at(ball(0.035, skin, 8, 6), sx * 0.134, 0.19, 0.005);
+    ear.scale.set(0.45, 1, 0.75);
+    const eye = at(ball(0.017, eyeM, 8, 6), sx * 0.05, 0.215, -0.13);
+    const brow = at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.015), hairM), sx * 0.05, 0.248, -0.133);
+    brow.rotation.z = -sx * 0.12;
+    face.add(ear, eye, brow);
+  }
+  const noseGeo = new THREE.ConeGeometry(0.024, 0.06, 4);
+  const nose = at(new THREE.Mesh(noseGeo, skin), 0, 0.175, -0.15);
+  nose.rotation.x = -0.35;
+  const mouth = at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.01), lipM), 0, 0.128, -0.128);
+  face.add(nose, mouth);
+  // Hair: a cap over the top and back, a fringe over the forehead and short sideburns.
+  const hair = new THREE.Group();
+  // Cap stops above the brows; the back half drops lower to the nape.
+  const cap = at(new THREE.Mesh(new THREE.SphereGeometry(0.153, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM), 0, 0.205, 0.006);
+  cap.scale.set(0.95, 1.14, 1.03);
+  const nape = at(new THREE.Mesh(new THREE.SphereGeometry(0.152, 16, 6, 0, Math.PI, Math.PI * 0.38, Math.PI * 0.3), hairM), 0, 0.205, 0.008);
+  nape.scale.set(0.95, 1.14, 1.03);
+  const fringe = at(rbox(0.18, 0.035, 0.05, 0.015, hairM), 0.01, 0.29, -0.115);
+  fringe.rotation.set(0.35, 0, -0.08);
+  hair.add(cap, nape, fringe);
+  for (const sx of [-1, 1]) hair.add(at(rbox(0.02, 0.06, 0.04, 0.008, hairM), sx * 0.13, 0.205, -0.025));
+  neck.add(head, jaw, face, hair);
 
   // Helmet for the scooter (it's the law, even on campus).
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), mat('#d8d4cc'));
-  helmet.position.y = 0.19;
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), mat('#d8d4cc'));
+  helmet.position.y = 0.22;
+  helmet.scale.set(0.95, 1.05, 1.05);
   helmet.visible = false;
   neck.add(helmet);
 
   const makeArm = (x: number) => {
-    const shoulder = joint(x, 0.5);
-    shoulder.add(box(0.13, UPPER_ARM, 0.14, shirt));
+    const shoulder = joint(x, 0.49);
+    shoulder.add(ball(0.062, shirt, 10, 8));
+    shoulder.add(limb(0.058, UPPER_ARM + 0.03, shirt));
     const elbow = joint(0, -UPPER_ARM);
-    elbow.add(box(0.11, FOREARM, 0.12, skin));
-    elbow.add(box(0.11, 0.1, 0.12, skin, -FOREARM - 0.04));
+    elbow.add(limb(0.052, FOREARM, shirt));
+    elbow.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.05, 10), shirtDark), 0, -FOREARM + 0.03, 0)); // cuff
+    // Hand: a palm with a thumb, slightly cupped toward the body.
+    const hand = joint(0, -FOREARM - 0.005);
+    const palm = at(rbox(0.06, 0.1, 0.085, 0.028, skin), 0, -0.045, 0);
+    const thumb = at(limb(0.016, 0.055, skin), -Math.sign(x) * 0.028, -0.01, -0.03);
+    thumb.rotation.z = Math.sign(x) * 0.5;
+    hand.add(palm, thumb);
+    elbow.add(hand);
     shoulder.add(elbow);
     spine.add(shoulder);
     return { shoulder, elbow };
   };
-  const armL = makeArm(-0.33), armR = makeArm(0.33);
+  const armL = makeArm(-0.27), armR = makeArm(0.27);
 
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
 
@@ -112,6 +208,25 @@ export function makeCharacter(look: Look) {
 
   const damp = (cur: number, target: number, rate: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
   const sstep = (a: number, b: number, x: number) => { const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+  // Foot planting: the leg chain (hip 0.86 − thigh − shin − shoe) ends ~9 cm below the root, and bent knees shorten
+  // it further, so a fixed body height always sinks or floats. Instead, each frame the lowest shoe corner is measured
+  // and the body is lifted so that sole sits exactly on the root (the ground).
+  const corner = new THREE.Vector3(), rootInv = new THREE.Matrix4();
+  const shoeBox = new THREE.Box3().setFromBufferAttribute(legL.sole.geometry.getAttribute('position') as THREE.BufferAttribute);
+  function lowestSole() {
+    root.updateWorldMatrix(true, true);
+    rootInv.copy(root.matrixWorld).invert();
+    let min = Infinity;
+    for (const s of [legL.sole, legR.sole]) {
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? shoeBox.max.x : shoeBox.min.x, i & 2 ? shoeBox.max.y : shoeBox.min.y, i & 4 ? shoeBox.max.z : shoeBox.min.z)
+          .applyMatrix4(s.matrixWorld).applyMatrix4(rootInv);
+        if (corner.y < min) min = corner.y;
+      }
+    }
+    return min;
+  }
 
   function pose(p: { hipL: number; kneeL: number; ankleL: number; hipR: number; kneeR: number; ankleR: number; shL: number; elL: number; shR: number; elR: number }) {
     legL.hip.rotation.x = p.hipL; legL.knee.rotation.x = p.kneeL; legL.ankle.rotation.x = p.ankleL;
@@ -183,10 +298,7 @@ export function makeCharacter(look: Look) {
         armL.shoulder.rotation.z = -0.06 - runW * 0.08;
         armR.shoulder.rotation.z = 0.06 + runW * 0.08;
 
-        // Vertical bob: lowest as the foot lands, highest passing over it.
-        const bob = (Math.abs(s) * -1 + 0.5) * (0.035 + runW * 0.05) * walkW;
         const jumpHeight = jumpTime < 0 ? 0 : 4.2 * jumpTime * (0.52 - jumpTime);
-        body.position.y = bob + (1 - walkW) * breathe * 0.006 - runW * 0.04 + jumpHeight;
         // Lean into speed and acceleration, bank into turns.
         lean = damp(lean, -(0.03 * walkW + runW * 0.17 + THREE.MathUtils.clamp(accel * 0.012, -0.06, 0.08)), 6, dt);
         bank = damp(bank, THREE.MathUtils.clamp(-turnRate * speed * 0.012, -0.22, 0.22), 6, dt);
@@ -198,6 +310,9 @@ export function makeCharacter(look: Look) {
         spine.rotation.x = 0;
         neck.rotation.x = -lean * 0.7;
         neck.rotation.y = -spine.rotation.y * 0.8 - pelvis.rotation.y * 0.8 + Math.sin(t * 0.35) * 0.25 * (1 - walkW);
+        // Plant the lower shoe on the ground (the walk bob falls out of the leg geometry), then add the jump.
+        body.position.y = 0;
+        body.position.y = 0.005 - lowestSole() + jumpHeight;
         return;
       }
 

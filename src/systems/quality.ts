@@ -31,9 +31,8 @@ export interface QualityOptions {
   sun: THREE.DirectionalLight;
   /** The People instance (roster is preserved at every quality tier). */
   people: object;
-  /** world.group: the tree InstancedMeshes are found inside it by instance count. */
+  /** world.group: the tree InstancedMeshes are found inside it by their `userData.treeIds`. */
   world: THREE.Object3D;
-  treeCount: number;
   /** Campus animals (population is preserved at every quality tier). */
   animals?: { setShare(share: number): void };
 }
@@ -59,7 +58,7 @@ export class Quality {
   private forced: boolean;
   private listeners: (() => void)[] = [];
   private allPeople: Roster['people'];
-  private trees: { mesh: THREE.InstancedMesh; matrices: Float32Array; colors: Float32Array | null }[] = [];
+  private trees: { mesh: THREE.InstancedMesh; ids: number[]; matrices: Float32Array; colors: Float32Array | null }[] = [];
   // FPS sampling (auto mode only, while playing)
   private warm = 0;
   private frames = 0;
@@ -79,8 +78,10 @@ export class Quality {
     this.allPeople = (o.people as Roster).people?.slice();
     o.world.traverse((obj) => {
       const m = obj as THREE.InstancedMesh;
-      if (m.isInstancedMesh && m.count === o.treeCount && o.treeCount > 0) {
-        this.trees.push({ mesh: m, matrices: m.instanceMatrix.array.slice() as Float32Array, colors: m.instanceColor ? (m.instanceColor.array.slice() as Float32Array) : null });
+      // Tree meshes (one per species + the tree blob shadows) tag each instance with a global tree id.
+      const ids = (m as THREE.Object3D).userData.treeIds as number[] | undefined;
+      if (m.isInstancedMesh && ids?.length) {
+        this.trees.push({ mesh: m, ids, matrices: m.instanceMatrix.array.slice() as Float32Array, colors: m.instanceColor ? (m.instanceColor.array.slice() as Float32Array) : null });
       }
     });
     this.apply();
@@ -147,6 +148,8 @@ export class Quality {
 
     this.thinStudents(p.studentShare);
     this.thinTrees(p.treeShare);
+    // Decorative scrub rocks (no colliders) are the first thing phones on Low can skip.
+    this.o.world.traverse((o) => { if (o.name === 'clutter:rocks') o.visible = this.tier !== 'low'; });
     this.o.animals?.setShare(p.animalShare);
     this.save();
     this.listeners.forEach((fn) => fn());
@@ -177,9 +180,12 @@ export class Quality {
       const mat = t.mesh.instanceMatrix.array as Float32Array;
       const col = t.mesh.instanceColor?.array as Float32Array | undefined;
       let k = 0;
-      for (let i = 0; i < this.o.treeCount; i += step, k++) {
+      // Keep every Nth tree by its global id, so all species meshes and the blob shadows agree on which trees stay.
+      for (let i = 0; i < t.ids.length; i++) {
+        if (t.ids[i] % step !== 0) continue;
         mat.set(t.matrices.subarray(i * 16, i * 16 + 16), k * 16);
         if (col && t.colors) col.set(t.colors.subarray(i * 3, i * 3 + 3), k * 3);
+        k++;
       }
       t.mesh.count = k;
       t.mesh.instanceMatrix.needsUpdate = true;

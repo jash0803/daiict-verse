@@ -1,5 +1,5 @@
-/* Phase 5 systems HUD: status chip, quest tracker, toasts, prompt, race timer, shop + events. Imported by systemsHud.ts. */
-.sys-status, .sys-tracker, .sys-prompt, .sys-race, .sys-events-btn, .sys-perk, .sys-toast {
+/* Phase 5 systems HUD: status chip, quest tracker, toasts, prompt, race timer (youth-run), shop + events. Imported by systemsHud.ts. */
+.sys-status, .sys-tracker, .sys-prompt, .sys-race, .sys-events-btn, .sys-clubs-btn, .sys-perk, .sys-toast {
   background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; color: var(--ink);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
 }
@@ -43,12 +43,19 @@
 .sys-status > .sys-qline em { font-style: normal; font-weight: 700; opacity: 0.6; }
 .sys-status > .sys-qline[hidden] { display: none; }
 
-.sys-events-btn {
-  position: absolute; top: 14px; left: 244px; height: 62px; border: 0; padding: 0 16px; display: flex; align-items: center; gap: 8px;
-  font: 800 15px 'DM Sans', sans-serif; letter-spacing: 0.02em; cursor: pointer;
-  animation: sys-events-pulse 2.2s ease-out infinite;
+/* Level card on the left, Events + Clubs stacked on the right; the info card and event banner flow under the taller one. */
+.hud-top { display: flex; align-items: stretch; gap: 8px; }
+.hud-actions { display: flex; flex-direction: column; gap: 6px; }
+.sys-events-btn, .sys-clubs-btn {
+  flex: 1 1 0; min-height: 34px; border: 0; padding: 0 14px; display: flex; align-items: center; gap: 8px;
+  font: 800 14px 'DM Sans', sans-serif; letter-spacing: 0.02em; cursor: pointer; white-space: nowrap;
 }
-.sys-events-btn .ico { font-size: 22px; display: inline-block; animation: sys-events-wiggle 2.2s ease-in-out infinite; }
+.sys-events-btn { animation: sys-events-pulse 2.2s ease-out infinite; }
+.sys-clubs-btn { font-weight: 700; }
+.sys-clubs-btn .ico { font-size: 18px; }
+.sys-clubs-btn:hover { transform: translateY(-1px); }
+.sys-events-btn kbd, .sys-clubs-btn kbd { margin-left: auto; }
+.sys-events-btn .ico { font-size: 20px; display: inline-block; animation: sys-events-wiggle 2.2s ease-in-out infinite; }
 .sys-events-btn:hover { transform: translateY(-1px); }
 @keyframes sys-events-pulse {
   0% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 0 0 0 rgba(240, 184, 74, 0.6); }
@@ -57,7 +64,7 @@
 @keyframes sys-events-wiggle { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg) scale(1.15); } 80% { transform: rotate(12deg) scale(1.15); } 90% { transform: rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .sys-events-btn, .sys-events-btn .ico { animation: none; } }
 .sys-status { cursor: pointer; } /* tap → Quests & games journal */
-.sys-events-btn kbd, .sys-prompt kbd, .sys-x kbd, .sys-status kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.sys-events-btn kbd, .sys-clubs-btn kbd, .sys-prompt kbd, .sys-x kbd, .sys-status kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
 .sys-level kbd { font-family: 'DM Sans', sans-serif; font-weight: 600; vertical-align: 2px; margin-left: 4px; }
 
 .sys-toasts { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
@@ -91,7 +98,7 @@
 .sys-wallet { font: 700 18px 'DM Sans', sans-serif; color: var(--leaf); padding-top: 14px; }
 .sys-x { border: 0; background: rgba(43, 33, 27, 0.08); color: var(--ink); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: 700 13px 'DM Sans', sans-serif; }
 .sys-x:hover { background: var(--brick); color: #fff; }
-.sys-menu, .sys-quests, .sys-ach, .sys-tally, .sys-board ol { list-style: none; margin: 14px 0 0; padding: 0; }
+.sys-menu, .sys-quests, .sys-ach, .sys-board ol { list-style: none; margin: 14px 0 0; padding: 0; }
 .sys-menu li, .sys-quests li, .sys-ach li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(43, 33, 27, 0.1); }
 .sys-menu li > div, .sys-quests li > div, .sys-ach li > div { flex: 1; min-width: 0; }
 .sys-menu strong, .sys-quests strong, .sys-ach strong { display: block; font-size: 15px; }
@@ -130,10 +137,9 @@
 .sys-board h4 { font-size: 13px; margin: 10px 0 0; }
 .sys-board h4 small { font-weight: 500; letter-spacing: 0; }
 .sys-board ol { margin-top: 4px; }
-.sys-board li, .sys-tally li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; }
-.sys-board li b, .sys-tally li b { font-variant-numeric: tabular-nums; }
-.sys-board li.you, .sys-tally li.you { color: var(--brick); font-weight: 700; }
-.sys-tally li { font-size: 14px; padding: 6px 0; border-top: 1px solid rgba(43, 33, 27, 0.1); }
+.sys-board li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.sys-board li b { font-variant-numeric: tabular-nums; }
+.sys-board li.you { color: var(--brick); font-weight: 700; }
 
 /* Welcome-screen wing picker (index.html). */
 .wing-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -144,8 +150,8 @@
   .hud-stack { top: 12px; left: 12px; }
   .sys-status { width: 190px; }
   .hud-info { width: 210px; }
-  .sys-events-btn { top: 12px; left: 212px; height: 58px; padding: 0 14px; }
-  .sys-events-btn kbd, .sys-prompt kbd, .sys-status kbd { display: none; }
+  .sys-events-btn, .sys-clubs-btn { padding: 0 12px; font-size: 13px; }
+  .sys-events-btn kbd, .sys-clubs-btn kbd, .sys-prompt kbd, .sys-status kbd { display: none; }
   /* Phones: one toast (systemsHud.phoneToast) in the empty right column, clear of the level card and the view centre. */
   .sys-toasts { top: 84px; left: auto; right: 12px; transform: none; align-items: flex-end; max-width: calc(100vw - 236px); }
   .sys-toast, .sys-toast.gold { padding: 6px 10px; gap: 6px; font-size: 12px; border-radius: 12px; }

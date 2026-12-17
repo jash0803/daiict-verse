@@ -15,7 +15,7 @@ const PHONE = matchMedia('(max-width: 720px), (pointer: coarse)');
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** DOM for the Phase 5 systems: status chip, quest tracker, toasts, E prompt, race timer, shop and events. */
+/** DOM for the Phase 5 systems: status chip, quest tracker, toasts, E prompt, shop and events. */
 export class SystemsHud {
   private status: HTMLDivElement;
   /** Level, ₹ and XP; the quest line sits under it in the same card. */
@@ -25,8 +25,6 @@ export class SystemsHud {
   readonly infoSlot: HTMLDivElement;
   private toasts: HTMLDivElement;
   private prompt: HTMLButtonElement;
-  private race: HTMLDivElement;
-  private count: HTMLDivElement;
   private perk: HTMLDivElement;
   private shop: HTMLDivElement;
   private events: HTMLDivElement;
@@ -34,6 +32,8 @@ export class SystemsHud {
   private eventsData: (() => EventsData) | null = null;
   private onFest: ((id: string | null) => void) | null = null;
   private onTracker: (() => void) | null = null;
+  private onClubs: (() => void) | null = null;
+  private onModal: (() => void) | null = null;
   private last = new Map<HTMLElement, string>();
 
   constructor(host: HTMLElement, private onClose: () => void) {
@@ -45,7 +45,9 @@ export class SystemsHud {
     };
     // Top-left column: status card, then one compact card holding the quest + tour + waypoint lines.
     const stack = el('div', 'hud-stack');
-    this.status = el('div', 'sys-status', stack);
+    const top = el('div', 'hud-top', stack); // level card | Events + Clubs
+    this.status = el('div', 'sys-status', top);
+    const actions = el('div', 'hud-actions', top);
     this.statMain = el('div', 'sys-stat-main', this.status);
     this.infoSlot = el('div', 'hud-info', stack);
     this.tracker = el('div', 'sys-tracker sys-qline', this.status); // one quest line at the bottom of the level card (owner 2026-12-17)
@@ -58,15 +60,16 @@ export class SystemsHud {
     this.prompt = el<HTMLButtonElement>('button', 'sys-prompt');
     this.prompt.hidden = true;
     this.prompt.addEventListener('click', () => this.onAct?.());
-    this.race = el('div', 'sys-race');
-    this.race.hidden = true;
-    this.count = el('div', 'sys-count');
-    this.count.hidden = true;
     this.perk = el('div', 'sys-perk');
     this.perk.hidden = true;
-    const eventsBtn = el<HTMLButtonElement>('button', 'sys-events-btn');
-    eventsBtn.innerHTML = '<span class="ico">🎉</span> <span>Events</span> <kbd>E</kbd>';
+    const eventsBtn = el<HTMLButtonElement>('button', 'sys-events-btn', actions);
+    eventsBtn.innerHTML = '<span class="ico">🎉</span> <span>Events</span> <kbd>J</kbd>';
+    eventsBtn.title = 'Events & festivals (J)';
     eventsBtn.addEventListener('click', () => this.toggleEvents());
+    const clubsBtn = el<HTMLButtonElement>('button', 'sys-clubs-btn', actions);
+    clubsBtn.innerHTML = '<span class="ico">🎪</span> <span>Clubs</span> <kbd>K</kbd>';
+    clubsBtn.title = 'Clubs (K)';
+    clubsBtn.addEventListener('click', () => this.onClubs?.());
     this.shop = el('div', 'sys-modal sys-shop', document.body);
     this.shop.hidden = true;
     this.events = el('div', 'sys-modal sys-events', document.body);
@@ -103,6 +106,11 @@ export class SystemsHud {
     }
     this.tracker.classList.toggle('multi', !!t?.of);
   }
+
+  /** The Clubs button (opens the clubs directory, owned by systems/clubs.ts). */
+  setClubsHandler(fn: () => void) { this.onClubs = fn; }
+  /** Called before the shop or Events panel opens, so other panels can close. */
+  setModalOpenHandler(fn: () => void) { this.onModal = fn; }
 
   /** Tapping the tracker (switches which quest is tracked). */
   setTrackerHandler(fn: () => void) { this.onTracker = fn; }
@@ -152,14 +160,7 @@ export class SystemsHud {
   setPrompt(label: string | null, act: (() => void) | null) {
     this.onAct = act;
     this.prompt.hidden = !label || this.modalOpen;
-    if (label) this.setHtml(this.prompt, `<kbd>I</kbd> ${esc(label)}`);
-  }
-
-  setRace(r: { name: string; time: string; cp: string } | null, countdown: string | null) {
-    this.race.hidden = !r;
-    if (r) this.setHtml(this.race, `<small>${esc(r.name.toUpperCase())}</small><strong>${r.time}</strong><span>${esc(r.cp)}</span>`);
-    this.count.hidden = !countdown;
-    if (countdown) this.setHtml(this.count, esc(countdown));
+    if (label) this.setHtml(this.prompt, `<kbd>E</kbd> ${esc(label)}`);
   }
 
   setPerk(text: string | null) {
@@ -168,6 +169,7 @@ export class SystemsHud {
   }
 
   openShop(view: ShopView, rupees: number, onBuy: (id: string) => void) {
+    this.onModal?.();
     this.events.hidden = true;
     this.shop.hidden = false;
     this.last.delete(this.shop);
@@ -195,6 +197,7 @@ export class SystemsHud {
 
   toggleEvents() {
     if (!this.events.hidden) return this.closeModals();
+    this.onModal?.();
     this.shop.hidden = true;
     this.events.hidden = false;
     this.prompt.hidden = true;

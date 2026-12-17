@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../world/geo';
 
-export type MarkerKind = 'quest' | 'raceStart' | 'checkpoint' | 'shop';
-const COLORS: Record<MarkerKind, string> = { quest: '#f0b84a', raceStart: '#e2603f', checkpoint: '#4fc3d9', shop: '#8fd17a' };
+export type MarkerKind = 'quest' | 'shop';
+const COLORS: Record<MarkerKind, string> = { quest: '#f0b84a', shop: '#8fd17a' };
 
 const ringGeo = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2);
 const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
 
-/** Glowing ground rings plus a faint light beam: quest targets, race starts, checkpoints and shop counters. */
+/** Glowing ground rings plus a faint light beam: quest targets and shop counters. */
 export class Markers {
   readonly group = new THREE.Group();
   private pool: { ring: THREE.Mesh; beam: THREE.Mesh; kind: MarkerKind; used: boolean }[] = [];

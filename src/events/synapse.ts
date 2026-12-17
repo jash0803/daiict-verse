@@ -851,6 +851,10 @@ function makeDJ() {
   const resume = () => { if (ac.state === 'suspended') void ac.resume(); };
   addEventListener('pointerdown', resume);
   addEventListener('keydown', resume);
+  // Follow the ⚙️ settings master volume (ambience.ts saves it and broadcasts `verse:volume`; default 10%).
+  const savedAudio = JSON.parse(localStorage.getItem('daiict-verse:audio') || '{}') as { volume?: number; muted?: boolean; v?: number };
+  let master = savedAudio.muted ? 0 : savedAudio.v === 2 ? savedAudio.volume ?? 0.1 : 0.1;
+  addEventListener('verse:volume', (e) => { const d = (e as CustomEvent<{ volume: number; muted: boolean }>).detail; master = d.muted ? 0 : d.volume; });
 
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const nd = noise.getChannelData(0);
@@ -900,7 +904,7 @@ function makeDJ() {
     /** `d`: player's distance to the dance floor. Returns the current beat position. */
     update(d: number): number {
       const now = ac.currentTime;
-      const vol = document.hidden ? 0 : Math.pow(THREE.MathUtils.clamp(1 - d / 110, 0, 1), 2) * 0.5 * (radioOn() ? 0.2 : 1);
+      const vol = document.hidden ? 0 : Math.pow(THREE.MathUtils.clamp(1 - d / 110, 0, 1), 2) * 0.5 * master * (radioOn() ? 0.2 : 1);
       out.gain.setTargetAtTime(vol, now, 0.15);
       const on = vol > 0.002 && ac.state === 'running';
       if (on) {

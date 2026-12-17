@@ -42,6 +42,7 @@
 .settings-keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 14px 2px 2px; font-size: 13px; align-items: center; }
 .settings-keys dt { margin: 0; }
 .settings-keys dd { margin: 0; opacity: 0.8; }
+.settings-keys-head { grid-column: 1 / -1; margin-top: 8px !important; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; }
 .settings-keys kbd { font: 700 11px 'DM Sans', sans-serif; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(43, 33, 27, 0.3); background: #fff; white-space: nowrap; }
 
 /* Touch-only devices have no keyboard: hide the shortcuts button. */

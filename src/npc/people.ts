@@ -53,6 +53,8 @@ interface Person {
   parkHeading: number;
   bikePace: number;
   spin: number; // wheel angle
+  build: number; // body width (0.9 slim .. 1.1 broad)
+  idle: number; // standing pose: 0 phone, 1 hands in pockets, 2 chatting, 3 arms folded
 }
 
 export interface PeoplePlayer { x: number; z: number; speed: number; riding: boolean }
@@ -105,8 +107,12 @@ const PLACE_RE: Record<Exclude<PlaceKey, 'ground' | 'garden'>, RegExp> = {
 };
 
 const SKINS = ['#8d5a3c', '#a86f4c', '#c08a64', '#d4a27c', '#7a4a30', '#b87d56', '#e0b48e'];
-const SHIRTS = ['#2f6fa8', '#c0392b', '#f2f0ea', '#2e7d4f', '#f0b429', '#6c4fa0', '#1f2a38', '#e8743b', '#3b9fb0', '#d65d8a', '#7f8c8d', '#a3c45a'];
-const PANTS = ['#1f2a38', '#2b3a55', '#3d3d3d', '#5a4a3a', '#283c6b', '#6b5b4a'];
+// What students actually wear on campus: mostly whites, blacks, greys, navy, olive, maroon, with the odd bright tee.
+const SHIRTS = ['#f2f0ea', '#1f2328', '#2b3a55', '#7f8c8d', '#c9c1b0', '#8a2c33', '#3e6b8a', '#5b6b3a', '#d9d4c5', '#a7b8c9', '#e2b06a', '#2f6fa8', '#b5523b', '#f2f0ea', '#1f2328'];
+/** Dec–Feb mornings and nights are cold in Gandhinagar: hoodies and jackets, full sleeves. */
+const WINTER = ['#2a2d33', '#3b4a5e', '#5a2a2e', '#4a5240', '#6b6f75', '#1f2a38', '#7a5c3e', '#2f4f4f', '#8c8c8c', '#3a3a3a'];
+const KURTAS = ['#d8a7b1', '#e9d8a6', '#a8c5b5', '#b23a48', '#f0e0d0', '#6a8caf', '#e7c35a', '#f4f1ea'];
+const PANTS = ['#1f2a38', '#2b3a55', '#3d3d3d', '#5a4a3a', '#283c6b', '#6b5b4a', '#4a5a6e', '#c8bca8'];
 const HAIR = ['#1b1410', '#2a1d16', '#3b2a1e', '#120d0a'];
 const BAGS = ['#2e3b4e', '#7a1f1f', '#1d4d3a', '#3a3a3a', '#5a3d7a'];
 const STAFF_LOOK: Record<StaffRole, { shirt: string; pants: string; cap: string | null }> = {
@@ -124,34 +130,109 @@ type Part = 'torso' | 'head' | 'hair' | 'braid' | 'bag' | 'cap' | 'legL' | 'legR
 const LEG_PIVOT = { L: new THREE.Vector3(-0.12, 0.85, 0), R: new THREE.Vector3(0.12, 0.85, 0) };
 const ARM_PIVOT = { L: new THREE.Vector3(-0.33, 1.42, 0), R: new THREE.Vector3(0.33, 1.42, 0) };
 
-/** Same proportions as the player character (src/player/character.ts). Limbs hang from their pivot at the origin. */
+/**
+ * Body part shapes. Same pivots and proportions as before (and the player in src/player/character.ts), but tapered and
+ * rounded: shoulders, neck, a face (eyes, brows, nose, mouth, ears), shoes, hands. Faces look toward -z.
+ * Every vertex carries `color` (a fixed tint, e.g. dark shoes and eyes) and `aSkin`: 1 = always skin (face, neck,
+ * hands), 0.5 = skin only if this person wears short sleeves (forearms), 0 = the part's own colour.
+ * The per-instance skin tone and sleeve flag live in the `iSkin` instance attribute (see personMaterial).
+ */
+type Piece = { g: THREE.BufferGeometry; tint?: number | [number, number, number]; skin?: number };
+function assemble(pieces: Piece[]): THREE.BufferGeometry {
+  return mergeGeometries(pieces.map(({ g, tint = 1, skin = 0 }) => {
+    const ng = g.index ? g.toNonIndexed() : g;
+    ng.deleteAttribute('uv');
+    if (!ng.getAttribute('normal')) ng.computeVertexNormals();
+    const n = ng.getAttribute('position').count, c = new Float32Array(n * 3), k = new Float32Array(n).fill(skin);
+    const [r, gg, b] = typeof tint === 'number' ? [tint, tint, tint] : tint;
+    for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; }
+    ng.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    ng.setAttribute('aSkin', new THREE.BufferAttribute(k, 1));
+    return ng;
+  }));
+}
+const cyl = (rt: number, rb: number, h: number, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const ball = (r: number, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+
 function partGeometry(p: Part): THREE.BufferGeometry {
   switch (p) {
-    case 'torso': return new THREE.BoxGeometry(0.5, 0.6, 0.28).translate(0, 1.15, 0);
-    case 'head': return new THREE.SphereGeometry(0.17, 10, 8).translate(0, 1.62, 0);
-    case 'hair': return new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.66, 0);
-    case 'braid': return new THREE.BoxGeometry(0.16, 0.42, 0.08).translate(0, 1.44, 0.16);
-    case 'bag': return new THREE.BoxGeometry(0.36, 0.42, 0.14).translate(0, 1.18, 0.2);
-    case 'cap': return new THREE.CylinderGeometry(0.17, 0.18, 0.1, 10).translate(0, 1.78, 0);
-    case 'legL': case 'legR': return new THREE.BoxGeometry(0.18, 0.85, 0.18).translate(0, -0.425, 0);
-    case 'armL': case 'armR': return new THREE.BoxGeometry(0.13, 0.6, 0.13).translate(0, -0.3, 0);
+    case 'torso': return assemble([
+      { g: cyl(0.235, 0.2, 0.5, 10).scale(1, 1, 0.58).translate(0, 1.12, 0) },
+      { g: new THREE.CapsuleGeometry(0.1, 0.34, 3, 8).rotateZ(Math.PI / 2).scale(1, 1, 0.78).translate(0, 1.37, 0) },
+      { g: cyl(0.2, 0.205, 0.12, 10).scale(1, 1, 0.62).translate(0, 0.88, 0), tint: 0.9 }, // untucked hem
+      { g: cyl(0.055, 0.062, 0.13).translate(0, 1.48, 0), skin: 1 },                     // neck
+    ]);
+    case 'head': return assemble([
+      { g: ball(0.15, 12, 10).scale(1, 1.15, 1.05).translate(0, 1.64, 0) },
+      { g: new THREE.ConeGeometry(0.022, 0.05, 4).rotateX(-Math.PI / 2).translate(0, 1.625, -0.163) },
+      { g: ball(0.032, 5, 4).scale(0.6, 1, 1).translate(-0.15, 1.635, 0) },
+      { g: ball(0.032, 5, 4).scale(0.6, 1, 1).translate(0.15, 1.635, 0) },
+      { g: ball(0.019, 5, 4).translate(-0.052, 1.668, -0.136), tint: 0.06 },             // eyes
+      { g: ball(0.019, 5, 4).translate(0.052, 1.668, -0.136), tint: 0.06 },
+      { g: new THREE.BoxGeometry(0.055, 0.013, 0.02).translate(-0.054, 1.703, -0.137), tint: 0.12 }, // brows
+      { g: new THREE.BoxGeometry(0.055, 0.013, 0.02).translate(0.054, 1.703, -0.137), tint: 0.12 },
+      { g: new THREE.BoxGeometry(0.05, 0.01, 0.02).translate(0, 1.575, -0.146), tint: [0.62, 0.36, 0.34] }, // mouth
+    ]);
+    // Hair cap tilted back: clears the brow in front, covers the back of the head down to the nape.
+    case 'hair': return assemble([{ g: new THREE.SphereGeometry(0.163, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1.02, 1.12, 1.08).rotateX(0.36).translate(0, 1.66, 0.012) }]);
+    // Long hair falling down the back.
+    case 'braid': return assemble([{ g: cyl(0.135, 0.09, 0.42, 8).scale(1, 1, 0.42).translate(0, 1.44, 0.11) }]);
+    case 'bag': return assemble([
+      { g: new THREE.BoxGeometry(0.32, 0.4, 0.13).translate(0, 1.15, 0.2) },
+      { g: new THREE.BoxGeometry(0.26, 0.12, 0.05).translate(0, 1.02, 0.28), tint: 0.85 },   // front pocket
+      { g: new THREE.BoxGeometry(0.035, 0.44, 0.02).translate(-0.11, 1.17, -0.142), tint: 0.7 }, // straps over the chest
+      { g: new THREE.BoxGeometry(0.035, 0.44, 0.02).translate(0.11, 1.17, -0.142), tint: 0.7 },
+    ]);
+    case 'cap': return assemble([
+      { g: cyl(0.163, 0.17, 0.09, 12).translate(0, 1.77, 0) },
+      { g: new THREE.BoxGeometry(0.2, 0.018, 0.1).translate(0, 1.735, -0.18), tint: 0.8 }, // peak
+    ]);
+    case 'legL': case 'legR': return assemble([
+      { g: cyl(0.095, 0.068, 0.78).translate(0, -0.39, 0) },
+      { g: new THREE.BoxGeometry(0.105, 0.075, 0.24).translate(0, -0.812, -0.04), tint: 0.16 }, // shoe
+      { g: new THREE.BoxGeometry(0.108, 0.02, 0.245).translate(0, -0.84, -0.04), tint: 0.9 },  // sole
+    ]);
+    case 'armL': case 'armR': return assemble([
+      { g: cyl(0.068, 0.058, 0.3).translate(0, -0.15, 0) },
+      { g: cyl(0.052, 0.044, 0.26).translate(0, -0.42, 0), skin: 0.5 },   // forearm: bare in short sleeves
+      { g: ball(0.05, 6, 5).scale(0.8, 1.25, 0.95).translate(0, -0.6, 0), skin: 1 }, // hand
+    ]);
     // Cycle: same layout as the player's (src/player/character.ts makeBicycle). Local +z is the back.
-    case 'bikeFrame': return mergeGeometries([
+    case 'bikeFrame': return assemble([
       tube(0.85, 0.22, 0.88, -0.48), tube(0.36, 0.02, 0.85, -0.48), tube(0.36, 0.02, 0.92, 0.24),
       tube(0.36, 0.02, WHEEL_R, 0.55), tube(0.88, 0.22, WHEEL_R, 0.55), tube(WHEEL_R, -0.55, 1.05, -0.45),
-    ]);
-    case 'bikeDark': return mergeGeometries([
+    ].map((g) => ({ g })));
+    case 'bikeDark': return assemble([
       new THREE.BoxGeometry(0.16, 0.05, 0.26).translate(0, 0.95, 0.26), // seat
       new THREE.BoxGeometry(0.56, 0.05, 0.05).translate(0, 1.05, -0.43), // handlebar
       new THREE.BoxGeometry(0.3, 0.04, 0.04).translate(0, 0.36, 0.02), // pedals
-    ]);
+    ].map((g) => ({ g })));
     case 'wheelF': case 'wheelR': {
       const geos: THREE.BufferGeometry[] = [new THREE.TorusGeometry(WHEEL_R, 0.035, 5, 16).rotateY(Math.PI / 2)];
       for (let k = 0; k < 3; k++) geos.push(new THREE.BoxGeometry(0.015, WHEEL_R * 2, 0.015).rotateX((k / 3) * Math.PI));
-      return mergeGeometries(geos);
+      return assemble(geos.map((g) => ({ g })));
     }
   }
 }
+
+/** One Lambert material for every part: instance colour x vertex tint, with skin areas swapped to the instance's skin tone. */
+function personMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSkin;\nattribute vec4 iSkin;')
+      .replace('#include <color_vertex>', `#include <color_vertex>
+  #ifdef USE_INSTANCING_COLOR
+  {
+    float sk = aSkin > 0.75 ? 1.0 : (aSkin > 0.25 ? iSkin.a : 0.0);
+    vColor.rgb = mix(vColor.rgb, color.rgb * iSkin.rgb, sk);
+  }
+  #endif`);
+  };
+  m.customProgramCacheKey = () => 'personSkin';
+  return m;
+}
+
 /** A frame tube from (y1, z1) to (y2, z2) in the bike's side plane. */
 function tube(y1: number, z1: number, y2: number, z2: number) {
   const len = Math.hypot(y2 - y1, z2 - z1);
@@ -161,6 +242,9 @@ const PARTS: Part[] = ['torso', 'head', 'hair', 'braid', 'bag', 'cap', 'legL', '
 const BIKE_PARTS = ['bikeFrame', 'bikeDark', 'wheelF', 'wheelR'] as const;
 const WHEEL_AXLE = { F: new THREE.Vector3(0, WHEEL_R, -0.55), R: new THREE.Vector3(0, WHEEL_R, 0.55) };
 const _bike = new THREE.Matrix4(), _r2 = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _l2 = new THREE.Matrix4(), _l3 = new THREE.Matrix4(), _pe = new THREE.Euler();
+/** Height the head pivots about (top of the neck). */
+const NECK = 1.5;
 
 export class People {
   readonly mesh = new THREE.Group();
@@ -184,9 +268,11 @@ export class People {
     this.graph = new WalkGraph(o.campus.paths, (x, z) => pointInRing(x, z, o.campus.boundary), (x, z) => o.collision.isBlocked(x, z, 0));
     this.findPlaces();
     const total = STUDENTS + STAFF.length;
-    const mat = new THREE.MeshLambertMaterial();
+    const mat = personMaterial();
     for (const p of PARTS) {
-      const m = new THREE.InstancedMesh(partGeometry(p), mat, total);
+      const geo = partGeometry(p);
+      geo.setAttribute('iSkin', new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4));
+      const m = new THREE.InstancedMesh(geo, mat, total);
       m.castShadow = true;
       m.frustumCulled = false; // instances roam the whole campus
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -258,18 +344,27 @@ export class People {
     const hostels = this.places.hostel;
     const women = hostels.filter((h) => /women/i.test(h.name));
     const bikeRnd = mulberry32(919); // separate stream so the looks above stay the same
+    const month = new Date().getMonth();
+    const winter = month === 11 || month <= 1;
     for (let i = 0; i < total; i++) {
       const role: Role = i < STUDENTS ? 'student' : STAFF[i - STUDENTS];
       const female = role === 'student' ? rnd() < 0.35 : role === 'professor' && rnd() < 0.5;
       const look = role === 'student' ? null : STAFF_LOOK[role];
       const set = (p: Part, c: string) => this.parts[p].setColorAt(i, col.set(c));
-      const shirt = look?.shirt ?? SHIRTS[Math.floor(rnd() * SHIRTS.length)];
-      const pants = look?.pants ?? (female && rnd() < 0.4 ? SHIRTS[Math.floor(rnd() * SHIRTS.length)] : PANTS[Math.floor(rnd() * PANTS.length)]);
+      const cold = winter && rnd() < 0.65;
+      const kurta = female && !cold && rnd() < 0.3;
+      const top = cold ? WINTER : kurta ? KURTAS : SHIRTS;
+      const shirt = look?.shirt ?? top[Math.floor(rnd() * top.length)];
+      const pants = look?.pants ?? (kurta && rnd() < 0.5 ? '#f2efe6' : PANTS[Math.floor(rnd() * PANTS.length)]);
       const skin = SKINS[Math.floor(rnd() * SKINS.length)];
       const hair = role === 'professor' && rnd() < 0.5 ? '#8a8580' : HAIR[Math.floor(rnd() * HAIR.length)];
       set('torso', shirt); set('armL', shirt); set('armR', shirt);
       set('legL', pants); set('legR', pants);
       set('head', skin); set('hair', hair); set('braid', hair);
+      // Second colour for every part: the skin tone, plus whether the forearms are bare (short sleeves).
+      const sleeves = cold || role === 'professor' || role === 'kaka' || rnd() < 0.3 ? 0 : 1;
+      col.set(skin);
+      for (const m of Object.values(this.parts)) (m.geometry.getAttribute('iSkin') as THREE.InstancedBufferAttribute).setXYZW(i, col.r, col.g, col.b, sleeves);
       set('bag', BAGS[Math.floor(rnd() * BAGS.length)]);
       set('cap', look?.cap ?? '#000');
       set('bikeFrame', BIKE_COLORS[Math.floor(bikeRnd() * BIKE_COLORS.length)]);
@@ -285,6 +380,7 @@ export class People {
         post: null, postHeading: 0, patrol: [],
         bike: role === 'student' && bikeRnd() < CYCLISTS, riding: false, parked: null, parkHeading: 0,
         bikePace: 3.6 + bikeRnd() * 1.4, spin: 0,
+        build: 0.9 + rnd() * 0.2, idle: Math.floor(rnd() * 4),
       };
       if (female) p.scale *= 0.95;
       if (role === 'student') {
@@ -292,7 +388,10 @@ export class People {
       } else this.setupStaff(p, rnd);
       this.people.push(p);
     }
-    for (const m of Object.values(this.parts)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    for (const m of Object.values(this.parts)) {
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.geometry.getAttribute('iSkin').needsUpdate = true;
+    }
   }
 
   private setupStaff(p: Person, rnd: () => number) {
@@ -631,24 +730,47 @@ export class People {
     if (p.hidden) { for (const m of Object.values(P)) if (!(BIKE_PARTS as readonly string[]).includes(m.name)) m.setMatrixAt(i, _zero); return; }
     if (p.riding) { this.renderRider(p); return; }
     p.phase += dt * p.speed * 2.2;
+    const walk = Math.min(1, p.speed / 1.2);
     const swing = Math.min(1, p.speed / 4) * 0.7, s = Math.sin(p.phase);
     const bob = Math.abs(Math.cos(p.phase)) * 0.04 * Math.min(1, p.speed);
-    _q.setFromAxisAngle(_up, p.heading);
-    _root.compose(_p.set(p.x, bob, p.z), _q, _s.setScalar(p.scale));
-    for (const part of ['torso', 'head', 'hair'] as const) P[part].setMatrixAt(i, _root);
-    P.braid.setMatrixAt(i, this.has.braid[i] ? _root : _zero);
+    const t = this.time + p.i * 1.7;
+    // Walking: hips roll side to side over the planted foot. Standing: a slow weight shift.
+    const roll = s * 0.035 * walk + Math.sin(t * 0.5) * 0.018 * (1 - walk);
+    _q.setFromEuler(_pe.set(0, p.heading, roll, 'YXZ'));
+    _root.compose(_p.set(p.x, bob, p.z), _q, _s.set(p.scale * p.build, p.scale, p.scale * p.build));
+    const idle = 1 - walk;
+    const pose = p.talk > 0 ? 2 : p.mode === 'post' ? (p.role === 'guard' ? 4 : 1) : p.idle;
+    // Torso twists against the stride; head looks down at a phone, nods while chatting, or glances around.
+    _l.makeRotationY(-s * 0.13 * swing);
+    P.torso.setMatrixAt(i, _m.multiplyMatrices(_root, _l));
+    let pitch = 0, yaw = 0;
+    if (pose === 0) pitch = -0.38 * idle;
+    else if (pose === 2) { pitch = Math.sin(t * 2.1) * 0.05 * idle; yaw = Math.sin(t * 0.6) * 0.25 * idle; }
+    else yaw = Math.sin(t * 0.23) * 0.35 * idle;
+    _l.makeRotationFromEuler(_pe.set(pitch, yaw, 0, 'YXZ'));
+    _l2.makeTranslation(0, -NECK, 0).premultiply(_l).premultiply(_l3.makeTranslation(0, NECK, 0));
+    _m.multiplyMatrices(_root, _l2);
+    P.head.setMatrixAt(i, _m); P.hair.setMatrixAt(i, _m);
+    P.braid.setMatrixAt(i, this.has.braid[i] ? _m : _zero);
+    P.cap.setMatrixAt(i, this.has.cap[i] ? _m : _zero);
     P.bag.setMatrixAt(i, this.has.bag[i] ? _root : _zero);
-    P.cap.setMatrixAt(i, this.has.cap[i] ? _root : _zero);
-    // Idle staff keep hands behind the back (guard) or slightly raised; walkers swing.
-    const armRest = p.mode === 'post' && p.role === 'guard' ? 0.35 : 0;
-    const limb = (m: THREE.InstancedMesh, pivot: THREE.Vector3, angle: number) => {
-      _l.makeRotationX(angle).setPosition(pivot);
+    const limb = (m: THREE.InstancedMesh, pivot: THREE.Vector3, ax: number, az = 0) => {
+      _l.makeRotationFromEuler(_pe.set(ax, 0, az, 'XYZ')).setPosition(pivot);
       m.setMatrixAt(i, _m.multiplyMatrices(_root, _l));
     };
-    limb(P.legL, LEG_PIVOT.L, s * swing);
-    limb(P.legR, LEG_PIVOT.R, -s * swing);
-    limb(P.armL, ARM_PIVOT.L, -s * swing * 0.8 + armRest);
-    limb(P.armR, ARM_PIVOT.R, s * swing * 0.8 + armRest);
+    limb(P.legL, LEG_PIVOT.L, s * swing, 0.02);
+    limb(P.legR, LEG_PIVOT.R, -s * swing, -0.02);
+    // Arms: walkers swing; standers hold a pose (blended in as they slow down).
+    const POSES: [number, number, number, number][] = [
+      [1.15, 0.32, 1.05, -0.38],                                   // 0 phone in both hands, at the chest
+      [0.06, 0.1, 0.06, -0.1],                                     // 1 hands in pockets
+      [0.25, 0.04, 0.55 + Math.sin(t * 2.3) * 0.35, -0.15],        // 2 chatting: one hand talks
+      [0.95, 0.62, 0.95, -0.62],                                   // 3 arms folded
+      [-0.35, 0.05, -0.35, -0.05],                                 // 4 guard: hands behind the back
+    ];
+    const [lx, lz, rx, rz] = POSES[pose];
+    limb(P.armL, ARM_PIVOT.L, -s * swing * 0.8 * walk + lx * idle, 0.05 + lz * idle);
+    limb(P.armR, ARM_PIVOT.R, s * swing * 0.8 * walk + rx * idle, -0.05 + rz * idle);
   }
 
   /** The cycle: under its rider, on its stand where it was parked, or not drawn at all. */

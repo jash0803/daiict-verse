@@ -9,11 +9,8 @@ export interface SystemEvents {
   purchase: { shop: string; item: string; price: number };
   arrive: { place: string };
   interact: { target: string };
-  raceStart: { id: string; mode: RaceMode };
-  raceFinish: { id: string; mode: RaceMode; ms: number; par: number; rank: number };
   moved: { metres: number; riding: boolean };
 }
-export type RaceMode = 'walk' | 'cycle';
 
 type Handler<T> = (payload: T) => void;
 

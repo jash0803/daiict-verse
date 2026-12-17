@@ -6,21 +6,31 @@
  * by the south perimeter wall, south of the hostels. (w1374932457, the 4th "4 m shop" in the brief, is the hut at the
  * Main Gate and is already claimed and built by main-gate.ts, so it is left alone here.)
  *
- * What the photos show (refs/buildings/cafeteria-shops/web): the Cafeteria's food counters open onto a gravel courtyard on its
- * north side, between the building and the OAT. The courtyard is roofed by a big green translucent sheet canopy on steel
- * columns and trusses, and filled with timber picnic tables with attached benches and maroon frames. The counters have a
- * dark blue-grey fascia over them; there's an external steel stair up to the first floor. Trees (with bougainvillea)
- * shade the gravel around the canopy.
+ * What the photos show (refs/buildings/cafeteria-shops/web, owner photos first): the Cafeteria's food counters open onto a
+ * gravel courtyard on its north side, between the building and the OAT, shaded by trees with bougainvillea and hedges.
+ * Part of it is roofed by a big green translucent sheet canopy on steel columns and trusses, filled with timber picnic
+ * tables on maroon frames. A curtain fountain in a kidney-shaped pond with a low railing and a ring of hedges sits
+ * in the courtyard (owner-04). The counters have a dark blue-grey fascia over them, and there's an external steel stair
+ * up to the first floor.
  *
  * The plan is a chevron: a flat middle (with a recessed entrance) and two arms angled back south-west and south-east.
- * Counters line every north-facing wall; the kitchen side (south) has high ventilators, a rear door, ACs and exhausts.
+ * Kaka's Shop is at the foot of the steel stair, and the Amul counter (owner-02: an opening in the cream wall with an
+ * "Amul" board over a fridge) is right beside it. The kitchen side (south) has high ventilators, a rear door, ACs and
+ * exhausts.
  *
- * Shop row (which shop is in which OSM box is a guess, see NOTES): west box = K++ and Laxmi Bakery, middle = Juice Centre,
- * east box = Kaka's Shop and Amul Parlour. Each front has a counter, glass display, raised shutter, coloured awning and
- * a name board. The shop labels this module returns are picked up by src/systems/shops.ts (it matches /kaka/, /amul/,
- * /juice/, /laxmi/, /k\+\+/), so the in-game shops sit at these counters.
+ * The four food stalls (owner-05), west → east Non-Veg, Shinestar, Padma Kamal, Veg, are built into the back of the OAT:
+ * a curved block under the grassed berm whose counters face the canopy (naac-cafeteria-seating-2 shows these counters
+ * with the blue-grey fascia right at the canopy edge). The block's roof is grassed and meets the berm, and its arc is
+ * computed from the SAC1/OAT footprints exactly as sac-oat.ts places the bowl.
  *
- * Draw calls: 1 merged solid + 1 glass + 1 translucent canopy roof + 1 sign atlas (all 8 boards in one texture) = 4.
+ * NesCafe (owner-03) is a kiosk with a wide hipped corrugated-metal roof, a wood-panelled front with a big glass
+ * counter full of snack packets, "NESCAFÉ" letters standing on the roof, and gravel all round.
+ *
+ * Shop row by the south wall (which shop is in which OSM box is a guess, see NOTES): west box = K++ and Laxmi Bakery,
+ * middle = Juice Centre, east box = shuttered. Labels this module returns are picked up by src/systems/shops.ts (it
+ * matches /kaka/, /amul/, /juice/, /laxmi/, /k\+\+/), so the in-game shops sit at these counters.
+ *
+ * Draw calls: 1 merged solid + 1 glass + 1 translucent mesh (canopy roof + fountain water) + 1 sign atlas = 4.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -35,6 +45,7 @@ type KitT = typeof import('./kit');
 const CAFE = 'w398143926';
 const NES = 'w1432594581';
 const CLINIC = 'w1432594588';
+const SAC1 = 'w396823923', OAT = 'w396824075'; // read-only: their footprints place the stall block under the OAT berm
 
 const FASCIA = '#3a5570';   // blue-grey counter fascia (photo naac-cafeteria-seating-2)
 const FRAME = '#7a2e3a';    // maroon picnic-table frames
@@ -52,10 +63,22 @@ const ROW: { id: string; fronts: Front[] }[] = [
   { id: 'w1416057999', fronts: [
     { name: 'Juice Centre', text: 'Juice Centre', sub: 'Mosambi · Ganna', bg: '#3d8a3a', fg: '#ffffff', awn: '#4e9a3a' },
   ] },
-  { id: 'w1416057998', fronts: [
-    { name: "Kaka's Shop", text: "Kaka's Shop", sub: 'Chai · Maggi · Bun maska', bg: '#8b2f1e', fg: '#fff4dc', awn: '#c2452f' },
-    { name: 'Amul Parlour', text: 'AMUL', sub: 'Ice cream · Lassi · Milk', bg: '#ffffff', fg: '#d0202a', awn: '#d0202a' },
-  ] },
+  // Kaka's and Amul moved to the Cafeteria front (owner, 2026-12-17); what this box sells is unknown, so it's shuttered.
+  { id: 'w1416057998', fronts: [] },
+];
+
+/**
+ * Food stalls. 'oat' = in the curved block under the OAT berm, west → east (owner-05); 'e' = on the Cafeteria's east-arm
+ * wall by the steel stair (t0/t1 in metres from its notch end). Colours and subtitles are UNVERIFIED.
+ */
+interface Stall { name: string; text: string; sub?: string; bg: string; fg: string; wall: 'oat' | 'e'; t0: number; t1: number; kind?: 'amul' | 'kaka' }
+const STALLS: Stall[] = [
+  { name: 'Non-Veg counter', text: 'NON-VEG', sub: 'Egg · Chicken', bg: '#a8231c', fg: '#ffffff', wall: 'oat', t0: 0, t1: 0 },
+  { name: 'Shinestar', text: 'Shinestar', bg: '#1d2f6f', fg: '#f2c230', wall: 'oat', t0: 0, t1: 0 },
+  { name: 'Padma Kamal', text: 'Padma Kamal', bg: '#c2306b', fg: '#ffffff', wall: 'oat', t0: 0, t1: 0 },
+  { name: 'Veg counter', text: 'VEG', sub: 'Pure veg', bg: '#2e7d32', fg: '#ffffff', wall: 'oat', t0: 0, t1: 0 },
+  { name: 'Amul Parlour', text: 'Amul', sub: 'Ice cream · Lassi · Milk', bg: '#ffffff', fg: '#d0202a', wall: 'e', t0: 3.0, t1: 8.0, kind: 'amul' },
+  { name: "Kaka's Shop", text: "Kaka's", sub: 'Chai · Maggi · Bun maska', bg: '#8b2f1e', fg: '#fff4dc', wall: 'e', t0: 9.0, t1: 14.4, kind: 'kaka' },
 ];
 
 interface SignSpec { text: string; sub?: string; w: number; h: number; bg: string; fg: string; pos: Vec2; y: number; yaw: number }
@@ -72,20 +95,24 @@ export const item: ItemModule = {
 
     const cafeFp = building(CAFE).footprint;
     cafeteria(bag, kit, props, cafeFp, out);
-    const canopyRoof = courtyard(bag, kit, props, clear, out);
+    const trans: Trans = { pos: [], col: [] };
+    courtyard(bag, kit, props, clear, out, trans);
+    fountain(bag, kit, clear, out, trans);
+    oatStalls(bag, kit, building(SAC1).footprint, building(OAT).footprint, out);
     nescafe(bag, kit, props, building(NES).footprint, out);
     clinic(bag, kit, props, building(CLINIC).footprint, out);
     shopRow(bag, kit, props, ROW.map((r) => ({ fp: building(r.id).footprint, fronts: r.fronts })), out);
-    // Shade trees (with a little bougainvillea) on the gravel around the courtyard and by the shop row.
+    // Shade trees (with bougainvillea) all over the gravel courtyard, around NesCafe and by the shop row.
     const trees: [number, number, boolean][] = [
-      [-235, -10, true], [-239, -3, false], [-232, -16, false], [-245, -6, false], [-195.5, -2.5, true], [-191, -13, false],
-      [-180, 1, false], [-179, 10, true], [-177, -6, false], [-230, 321, false],
+      [-235, -10, true], [-239, -3, false], [-232, -16, false], [-245, -6, false], [-198.5, -5.5, true], [-191, -13, false],
+      [-180, 1, false], [-179, 10, true], [-177, -6, false], [-230, 321, false], [-243, 9, true], [-248, 2, false],
+      [-238.5, 10, false], [-189.5, -1.5, false], [-186, 6, true], [-160, 6, true], [-166, -1, false], [-196, -16.5, false],
     ];
     for (const [x, z, b] of trees) if (clear(x, z, 1.6)) tree(bag, kit, x, z, b, 0.85 + ((x * 7 + z * 3) % 5 + 5) % 5 * 0.06);
 
     const group = bag.toGroup('cafeteria-shops');
     const blockers = [...group.children];
-    group.add(canopyRoof);
+    group.add(transMesh(trans));
     group.add(signAtlas(out.signs));
     out.colliders.unshift(cafeFp, building(NES).footprint, building(CLINIC).footprint, ...ROW.map((r) => building(r.id).footprint));
     return { group, colliders: out.colliders, cameraBlockers: blockers, labels: out.labels, doors: out.doors };
@@ -240,7 +267,6 @@ function cafeteria(bag: GeoBag, kit: KitT, props: Props, fp: Ring, out: Out) {
   const entrance = all.find((e) => isFront(e) && Math.hypot(e.mid[0] + 215.6, e.mid[1] - 4.3) < 2.5);
   // The long north-east wall carries the external steel stair at its far (east) end.
   const ne = all.filter((e) => isFront(e) && e.normal[0] > 0.4).sort((a, b) => b.len - a.len)[0];
-  const stairT0 = ne ? ne.len - 10.2 : Infinity; // stair zone on that wall: [stairT0, len]
 
   // ---------------- masses
   bag.add('concrete', kit.prism(kit.offsetRing(S, -0.15), [], 0, PL));
@@ -285,11 +311,11 @@ function cafeteria(bag: GeoBag, kit: KitT, props: Props, fp: Ring, out: Out) {
         onWall(bag, kit, 'glass', e, e.len / 2, 0.03, 2.6, 1.8, 0.06, PL + 1.5);
         out.doors.push({ name: 'Cafeteria', pos: kit.onEdge(e, e.len / 2, 2.5) });
         out.signs.push(signOn(kit, e, e.len / 2, PL + FH + 0.35, 0.08, { text: 'CAFETERIA', w: 6.0, h: 0.95, bg: '#f4efe3', fg: '#1f3b5c' }));
+      } else if (isNe) {
+        for (const s of STALLS) if (s.wall === 'e') stall(bag, kit, props, e, s, out);
+        for (const t of bays(e.len, 3.0, 1.2)) if (t < 2.2) win(bag, kit, e, t, PL + 0.9, 1.5, 1.4, false);
       } else {
-        for (const t of bays(e.len, 2.8, 1.0)) {
-          if (isNe && t > stairT0 - 1.2) continue;
-          counter(bag, kit, e, t, 2.1);
-        }
+        for (const t of bays(e.len, 3.0, 1.2)) win(bag, kit, e, t, PL + 0.9, 1.5, 1.4, false); // ground-floor dining windows
       }
     } else {
       // kitchen side: high ventilators, ACs
@@ -358,6 +384,38 @@ function cafeteria(bag: GeoBag, kit: KitT, props: Props, fp: Ring, out: Out) {
   props.add('dustbin', -207, -0.8, 0);
 }
 
+/** One named stall on the Cafeteria front: its serving hatches, a name board on the chajja lip, a label and a door. */
+function stall(bag: GeoBag, kit: KitT, props: Props, e: Edge, s: Stall, out: Out) {
+  const t1 = Math.min(s.t1, e.len - 0.6), w = t1 - s.t0, mid = (s.t0 + t1) / 2;
+  if (w < 1.5) return;
+  if (s.kind === 'amul') {
+    // owner-02: a door-sized opening in the cream wall, an "Amul" board over a red-and-white fridge, tiled apron
+    onWall(bag, kit, 'dark', e, mid, 0.03, 2.0, 2.4, 0.08, PL + 1.2);
+    onWall(bag, kit, 'frame', e, mid, 0.07, 2.3, 0.14, 0.12, PL + 2.47);
+    onWall(bag, kit, '#d0202a', e, mid - 0.45, 0.35, 0.85, 1.9, 0.55, PL + 0.95);
+    onWall(bag, kit, 'glass', e, mid - 0.45, 0.64, 0.7, 1.3, 0.03, PL + 1.15);
+    onWall(bag, kit, '#ffffff', e, mid - 0.45, 0.64, 0.75, 0.32, 0.03, PL + 1.98);
+    onWall(bag, kit, 'stone', e, mid + 0.55, 0.3, 0.9, 0.95, 0.5, PL + 0.48); // small counter beside the fridge
+    onWall(bag, kit, '#b9b2a2', e, mid, 1.2, w, 0.04, 2.2, PL + 0.02);          // grey tiled apron
+  } else {
+    const n = Math.max(1, Math.round(w / 2.7));
+    for (let k = 0; k < n; k++) counter(bag, kit, e, s.t0 + (w * (k + 0.5)) / n, Math.min(2.1, w / n - 0.4));
+    if (s.kind === 'kaka') {
+      // chai kettle + stack of glasses on the counter, a bench for the regulars
+      const [x, z] = kit.onEdge(e, mid - 0.6, 0.3);
+      bag.add('metal', kit.cylinder(0.16, 0.2, 0.34, x, PL + 1.21, z, 8));
+      const [gx, gz] = kit.onEdge(e, mid + 0.5, 0.3);
+      bag.addColor('#d9e4e8', kit.cylinder(0.12, 0.1, 0.22, gx, PL + 1.15, gz, 6));
+      const [bx, bz] = kit.onEdge(e, mid, 2.6);
+      props.add('bench', bx, bz, faceYaw(e.normal) + Math.PI / 2);
+    }
+  }
+  out.signs.push(signOn(kit, e, mid, PL + 3.02, 1.17, { text: s.text, sub: s.sub, w: Math.min(w - 0.3, 5.2), h: 0.72, bg: s.bg, fg: s.fg }));
+  const front = kit.onEdge(e, mid, 2.2);
+  out.labels.push({ name: s.name, pos: new THREE.Vector3(front[0], 0, front[1]), height: 4 });
+  out.doors.push({ name: s.name, pos: front });
+}
+
 /** One food counter: dark serving hatch, stone counter slab, tiled dado, rolled-up shutter box. */
 function counter(bag: GeoBag, kit: KitT, e: Edge, t: number, w: number) {
   onWall(bag, kit, 'dark', e, t, 0.03, w, 1.25, 0.08, PL + 1.0 + 0.62);
@@ -367,14 +425,40 @@ function counter(bag: GeoBag, kit: KitT, e: Edge, t: number, w: number) {
 }
 
 // ====================================================================== courtyard: canopy + picnic tables
-function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: number, r: number) => boolean, out: Out): THREE.Mesh {
+/** Translucent geometry (canopy sheets + fountain water) collected into ONE vertex-coloured mesh. */
+interface Trans { pos: number[]; col: number[] }
+function triT(tr: Trans, c: THREE.Color, a: number, ...v: number[]) {
+  tr.pos.push(...v);
+  for (let k = 0; k < v.length / 3; k++) tr.col.push(c.r, c.g, c.b, a);
+}
+function transMesh(tr: Trans): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(tr.pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tr.col, 4));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  m.name = 'cafeteria-shops:canopy+water';
+  m.receiveShadow = true;
+  return m;
+}
+
+/**
+ * The whole front of the Cafeteria, from the arms out to the OAT, is gravel under trees (owner: "where the green grass
+ * is" in the old build). The ring runs into the building's arms on the south side, where the building hides it.
+ */
+const COURT: Ring = [
+  [-251, -10.5], [-241, -15.5], [-229, -21.5], [-216, -17.6], [-204.5, -19.2], [-199, -13], [-193, -8.5], [-184.5, -8.2],
+  [-181, -2], [-182.5, 9], [-185.5, 15.5], [-192, 13], [-206, 5], [-224, 5], [-241, 16.5], [-249, 13],
+];
+
+function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: number, r: number) => boolean, out: Out, trans: Trans) {
   const B = kit.box;
   const X0 = -229.5, X1 = -200.5, Z0 = -15.5, Z1 = -1.2, ZC = (Z0 + Z1) / 2;
   const EAVE = 4.1, RIDGE = 5.1;
   const roofY = (z: number) => RIDGE - (RIDGE - EAVE) * (Math.abs(z - ZC) / (ZC - Z0));
 
-  // gravel floor of the courtyard (and a strip around it)
-  bag.addColor(GRAVEL, kit.flat([[X0 - 4, Z0 - 1.5], [X1 + 3, Z0 - 1.5], [X1 + 3, Z1 + 0.6], [X0 - 4, Z1 + 0.6]], [], 0.05));
+  // gravel floor of the whole courtyard
+  bag.addColor(GRAVEL, kit.flat(COURT, [], 0.05));
 
   // column grid: eaves lines + ridge line; skip columns that would stand on a footway
   const NX = 5, cols: Vec2[] = [];
@@ -401,19 +485,13 @@ function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: n
   for (const z of [Z0, Z1]) bag.addColor('#3f7a62', B(X1 - X0 + 0.8, 0.18, 0.14, (X0 + X1) / 2, EAVE + 0.06, z));
   bag.addColor('#3f7a62', B(X1 - X0 + 0.8, 0.1, 0.35, (X0 + X1) / 2, RIDGE + 0.16, ZC));
 
-  // translucent green roof sheets (own material, double sided)
-  const pos: number[] = [];
+  // translucent green roof sheets
+  const green = new THREE.Color('#63b493');
   const q = (za: number, zb: number) => {
     const ya = roofY(za) + 0.12, yb = roofY(zb) + 0.12, xa = X0 - 0.4, xb = X1 + 0.4;
-    pos.push(xa, ya, za, xb, ya, za, xb, yb, zb, xa, ya, za, xb, yb, zb, xa, yb, zb);
+    triT(trans, green, 0.62, xa, ya, za, xb, ya, za, xb, yb, zb, xa, ya, za, xb, yb, zb, xa, yb, zb);
   };
   q(Z0 - 0.3, ZC); q(ZC, Z1 + 0.3);
-  const rg = new THREE.BufferGeometry();
-  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  rg.computeVertexNormals();
-  const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ color: '#63b493', transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }));
-  roof.name = 'cafeteria-shops:canopy';
-  roof.receiveShadow = true;
 
   // picnic tables in rows, long axis north–south (perpendicular to the counters, as in the photos)
   const rowsZ = [-13.4, -10.5, -5.8, -2.9];
@@ -432,45 +510,181 @@ function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: n
   for (let k = 0; k < 5; k++) { const x = X0 - 2.2, z = Z0 + 3 + k * 0.7; if (clear(x, z, 0.2)) props.add('parkedCycle', x, z, Math.PI / 2 + (k % 2) * 0.08); }
 
   out.colliders.push(...cols.map((p) => sq(p, 0.16)));
-  return roof;
+}
+
+// ====================================================================== the four stalls under the OAT berm
+/**
+ * Same bowl maths as sac-oat.ts oatBowl(): focus F = 6 m in front of SAC1's stage edge, berm from radius RP (28.4 m, at
+ * the top promenade, 5.04 m up) down to RB (mean radius of the OAT outline's far points, ~37 m) at the ground.
+ */
+function oatStalls(bag: GeoBag, kit: KitT, fpSac: Ring, fpOat: Ring, out: Out) {
+  const oc: Vec2 = fpOat.reduce<Vec2>((s, p) => [s[0] + p[0] / fpOat.length, s[1] + p[1] / fpOat.length], [0, 0]);
+  let se: Edge | undefined, best = Infinity;
+  for (const e of kit.edges(fpSac)) {
+    if (e.len < 14 || e.len > 19) continue;
+    const d = Math.hypot(e.mid[0] - oc[0], e.mid[1] - oc[1]);
+    if (d < best) { best = d; se = e; }
+  }
+  if (!se) return;
+  const N = se.normal, F: Vec2 = [se.mid[0] + N[0] * 6, se.mid[1] + N[1] * 6], th0 = Math.atan2(N[0], N[1]);
+  let rS = 0, rN = 0;
+  for (const p of fpOat) { const r = Math.hypot(p[0] - F[0], p[1] - F[1]); if (r > 30) { rS += r; rN++; } }
+  const RB = rN ? rS / rN : 37, RP = 28.4, YT = 12 * 0.42;
+  const H = 3.4, RIN = RB - (H / YT) * (RB - RP) - 0.3, RF = RB + 0.3; // block from where the berm is H high out to the foot
+  const P = (r: number, th: number): Vec2 => [F[0] + Math.sin(th) * r, F[1] + Math.cos(th) * r];
+  // the stalls face the canopy, between the footways that reach the OAT's corners
+  const ths = STALLS.filter((s) => s.wall === 'oat');
+  const TA = th0 - 0.18, TB = th0 + 0.38, n = ths.length, SEG = 4 * n;
+  const thAt = (k: number) => TA + ((TB - TA) * k) / SEG;
+
+  // roof slab (concrete edge, grassed top that meets the berm) + end walls
+  const sector: Ring = [];
+  for (let k = 0; k <= SEG; k++) sector.push(P(RF + 1.15, thAt(k)));
+  for (let k = SEG; k >= 0; k--) sector.push(P(RIN, thAt(k)));
+  bag.add('concrete', kit.prism(sector, [], H - 0.05, 0.22));
+  bag.addColor('#7ea653', kit.flat(sector, [], H + 0.18));
+  for (const th of [TA, TB]) {
+    const a = P(RIN, th), b = P(RF, th), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    bag.add('plaster', kit.box(L, H, 0.3, (a[0] + b[0]) / 2, H / 2, (a[1] + b[1]) / 2, kit.yawAlong(a, b)));
+  }
+  // one flat front per stall (chord of the arc), with hatches, chajja, fascia and a name board
+  ths.forEach((s, i) => {
+    const a = P(RF, thAt(4 * i)), b = P(RF, thAt(4 * i + 4));
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dir: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let normal: Vec2 = [dir[1], -dir[0]];
+    if (normal[0] * (mid[0] - F[0]) + normal[1] * (mid[1] - F[1]) < 0) normal = [-normal[0], -normal[1]];
+    const e: Edge = { a, b, len, dir, normal, rotY: kit.yawAlong(a, b), mid };
+    onWall(bag, kit, 'plaster', e, len / 2, -0.2, len + 0.1, H, 0.4, H / 2);
+    onWall(bag, kit, 'concrete', e, len / 2, 0, len + 0.1, PL, 0.6, PL / 2);
+    const nh = 2;
+    for (let k = 0; k < nh; k++) counter(bag, kit, e, (len * (k + 0.5)) / nh, len / nh - 0.7);
+    onWall(bag, kit, 'concrete', e, len / 2, 0.55, len, 0.15, 1.1, PL + 2.95);
+    onWall(bag, kit, FASCIA, e, len / 2, 1.1, len, 0.5, 0.08, PL + 2.8);
+    onWall(bag, kit, FASCIA, e, len / 2, 0.04, len, 0.55, 0.08, PL + 2.72);
+    if (i > 0) onWall(bag, kit, 'band', e, 0, 0.05, 0.35, H, 0.25, H / 2); // pilaster between stalls
+    out.signs.push(signOn(kit, e, len / 2, PL + 2.55, 1.16, { text: s.text, sub: s.sub, w: Math.min(len - 0.6, 4.6), h: 0.62, bg: s.bg, fg: s.fg }));
+    const front = kit.onEdge(e, len / 2, 2.0);
+    out.labels.push({ name: s.name, pos: new THREE.Vector3(front[0], 0, front[1]), height: 4 });
+    out.doors.push({ name: s.name, pos: front });
+  });
+  const back: Ring = [];
+  for (let k = 0; k <= SEG; k++) back.push(P(RF, thAt(k)));
+  for (let k = SEG; k >= 0; k--) back.push(P(RIN, thAt(k)));
+  out.colliders.push(back);
+}
+
+// ====================================================================== courtyard fountain
+/**
+ * owner-04 + food-court-banner: a kidney-shaped pond with a low stone rim, a short spiked railing, brown pebbles, a
+ * curtain of jets round the edge and a ring of hedges, east of the canopy (canopy behind it, steel stair to the left).
+ */
+const FOUNT: Vec2 = [-194.5, -1.0];
+function fountain(bag: GeoBag, kit: KitT, clear: (x: number, z: number, r: number) => boolean, out: Out, trans: Trans) {
+  const N = 28, RX = 2.8, RZ = 1.9;
+  const ring = (s: number): Ring => Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * Math.PI * 2, r = s * (1 + 0.1 * Math.sin(2 * a + 0.6) - 0.08 * Math.cos(a));
+    return [FOUNT[0] + Math.cos(a) * RX * r, FOUNT[1] + Math.sin(a) * RZ * r] as Vec2;
+  });
+  const rim = ring(1), inner = ring(0.9);
+  bag.addColor('#8f7a62', kit.flat(ring(1.28), [ring(1.0)], 0.07));          // brown pebble border
+  bag.add('stone', kit.prism(rim, [inner], 0, 0.38));                        // stone rim
+  bag.addColor('#4f88aa', kit.flat(inner, [], 0.26));                         // water
+  // short spiked railing just inside the rim's outer edge
+  const rail = ring(1.03);
+  for (let i = 0; i < N; i++) {
+    const [ax, az] = rail[i], [bx, bz] = rail[(i + 1) % N];
+    for (const f of [0, 0.5]) bag.addColor('#3a3f44', kit.box(0.04, 0.5, 0.04, ax + (bx - ax) * f, 0.63, az + (bz - az) * f));
+    const L = Math.hypot(bx - ax, bz - az);
+    bag.addColor('#3a3f44', kit.box(L, 0.04, 0.04, (ax + bx) / 2, 0.78, (az + bz) / 2, kit.yawAlong([ax, az], [bx, bz])));
+  }
+  // water curtain: jets rising off the inner edge (a translucent curved wall) + a central plume
+  const water = new THREE.Color('#e4f1f7'), jets = ring(0.82);
+  for (let i = 0; i < N; i++) {
+    const [ax, az] = jets[i], [bx, bz] = jets[(i + 1) % N];
+    const ha = 3.0 + 0.5 * Math.sin(i * 1.7), hb = 3.0 + 0.5 * Math.sin((i + 1) * 1.7);
+    triT(trans, water, 0.4, ax, 0.26, az, bx, 0.26, bz, bx, hb, bz, ax, 0.26, az, bx, hb, bz, ax, ha, az);
+  }
+  for (const yaw of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+    const dx = Math.cos(yaw) * 0.5, dz = Math.sin(yaw) * 0.5, [cx, cz] = FOUNT;
+    triT(trans, water, 0.5, cx - dx, 0.26, cz - dz, cx + dx, 0.26, cz + dz, cx, 4.2, cz);
+  }
+  // hedge ring (ground cover in the photo), dropped where a footway passes
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2, x = FOUNT[0] + Math.cos(a) * RX * 1.5, z = FOUNT[1] + Math.sin(a) * RZ * 1.55;
+    if (!clear(x, z, 0.5)) continue;
+    bag.addColor(i % 2 ? '#5c9a3c' : '#4f8a34', new THREE.IcosahedronGeometry(0.75, 0).scale(1.2, 0.55, 1.2).translate(x, 0.3, z));
+  }
+  out.colliders.push(ring(1.05));
 }
 
 // ====================================================================== NesCafe kiosk
+/**
+ * owner-03: a kiosk under a wide hipped corrugated-metal roof with a white soffit, a warm wood-panelled front with a
+ * big glass counter stacked with snack packets, a round "NESCAFÉ freshly brewed coffee" board, the "NESCAFÉ" letters
+ * standing on the front slope of the roof under a black bar, a white plinth and gravel all round, under trees.
+ */
 function nescafe(bag: GeoBag, kit: KitT, props: Props, fp: Ring, out: Out) {
-  const B = kit.box, top = 3.55, pl = 0.25;
+  const pl = 0.25, wallTop = 3.05, EAVE = 3.2, PEAK = 4.35;
   const all = kit.edges(fp, 1);
   const north = all.reduce((a, e) => (e.normal[1] < a.normal[1] ? e : a));
   const east = all.reduce((a, e) => (e.normal[0] > a.normal[0] ? e : a));
-  bag.add('concrete', kit.prism(kit.offsetRing(fp, -0.12), [], 0, pl));
-  bag.add('cream', kit.prism(fp, [], pl, top - pl));
-  bag.add('roof', kit.flat(fp, [], top + 0.02));
-  kit.parapet(bag, fp, top, 0.45, 0.2, 'cream');
-  for (const e of all) kit.bandAlong(bag, e, top - 0.35, 0.12, 0.7, 'red'); // NesCafe red fascia all round
+  bag.addColor(GRAVEL, kit.flat(kit.offsetRing(fp, -9.5), [], 0.05));       // gravel round the kiosk and its seating
+  bag.add('white', kit.prism(kit.offsetRing(fp, -0.15), [], 0, pl));        // white plinth
+  bag.addColor('#8a5a36', kit.prism(fp, [], pl, wallTop - pl));             // wood-panelled walls
+  for (const e of all) for (let t = 0.6; t < e.len; t += 0.6) onWall(bag, kit, '#6e4428', e, t, 0.02, 0.04, wallTop - pl - 0.1, 0.03, (wallTop + pl) / 2);
 
-  // north: wide serving counter with a glass display, under a sheet awning
+  // hipped roof: white soffit slab, sloping metal sheets, corrugation ribs, ridge cap
+  const eave = kit.offsetRing(fp, -1.5), topR = kit.offsetRing(fp, 2.4);
+  bag.add('white', kit.prism(eave, [], wallTop, EAVE - wallTop));
+  const sheet: number[] = [], ribs: number[] = [];
+  for (let i = 0; i < eave.length; i++) {
+    const j = (i + 1) % eave.length, a = eave[i], b = eave[j], c = topR[j], d = topR[i];
+    sheet.push(a[0], EAVE, a[1], c[0], PEAK, c[1], b[0], EAVE, b[1], a[0], EAVE, a[1], d[0], PEAK, d[1], c[0], PEAK, c[1]);
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = 0.035;
+    for (let f = 0.45 / L; f < 1; f += 0.45 / L) {
+      const p0: Vec2 = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], p1: Vec2 = [d[0] + (c[0] - d[0]) * f, d[1] + (c[1] - d[1]) * f];
+      ribs.push(p0[0] - ux * w, EAVE + 0.03, p0[1] - uz * w, p1[0] + ux * w, PEAK + 0.03, p1[1] + uz * w, p0[0] + ux * w, EAVE + 0.03, p0[1] + uz * w,
+        p0[0] - ux * w, EAVE + 0.03, p0[1] - uz * w, p1[0] - ux * w, PEAK + 0.03, p1[1] - uz * w, p1[0] + ux * w, PEAK + 0.03, p1[1] + uz * w);
+    }
+  }
+  const upward = (arr: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    if (g.getAttribute('normal').getY(0) < 0) { g.index = null; for (let k = 0; k < arr.length; k += 9) for (let m = 0; m < 3; m++) [arr[k + 3 + m], arr[k + 6 + m]] = [arr[k + 6 + m], arr[k + 3 + m]]; g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); }
+    return g;
+  };
+  bag.addColor('#b4b8bc', upward(sheet));
+  bag.addColor('#9a9ea3', upward(ribs));
+  bag.addColor('#b4b8bc', kit.flat(topR, [], PEAK));
+
+  // north: big glass counter full of snack packets, wood counter, the round coffee board
   const t = north.len / 2;
-  onWall(bag, kit, 'dark', north, t, 0.03, 6.0, 1.35, 0.08, pl + 1.0 + 0.68);
-  onWall(bag, kit, 'stone', north, t, 0.28, 6.3, 0.08, 0.56, pl + 1.0);
-  onWall(bag, kit, '#7a2a22', north, t, 0.05, 6.3, 0.98, 0.08, pl + 0.5);
-  onWall(bag, kit, 'glass', north, t + 1.8, 0.3, 1.6, 0.45, 0.4, pl + 1.27);
-  onWall(bag, kit, 'metal', north, t, 0.12, 6.2, 0.22, 0.22, pl + 2.45);
-  onWall(bag, kit, '#9a1b2b', north, t, 0.75, 7.4, 0.08, 1.5, 2.85);
-  for (const s of [-1, 1]) onWall(bag, kit, 'metal', north, t + s * 3.5, 1.4, 0.07, 2.85, 0.07, 1.42);
-  out.signs.push(signOn(kit, north, t, top - 0.7, 0.14, { text: 'NESCAFÉ', sub: 'Coffee · Maggi · Snacks', w: 4.6, h: 0.7, bg: '#b3122e', fg: '#ffffff' }));
-  out.doors.push({ name: 'NesCafe counter', pos: kit.onEdge(north, t, 2.0) });
-  // service door on the east, small windows elsewhere
-  kit.door(bag, east, east.len / 2, 1.1, 2.2);
-  for (const e of all) if (e !== north && e !== east) for (const tt of bays(e.len, 3.2, 1.6)) win(bag, kit, e, tt, pl + 1.3, 1.0, 0.9);
-  kit.waterTank(bag, -170.5, top, 10.5, 0.7, 1.2);
+  onWall(bag, kit, '#f2efe6', north, t + 0.6, 0.03, 4.6, 1.7, 0.05, pl + 1.95);   // lit interior
+  for (const [y, c] of [[pl + 1.45, '#e3b437'], [pl + 1.85, '#d8572a'], [pl + 2.25, '#e3b437']] as [number, string][]) {
+    onWall(bag, kit, c, north, t + 0.6, 0.09, 4.3, 0.28, 0.08, y);                   // rows of snack packets
+  }
+  for (const s of [-1, 1]) onWall(bag, kit, 'dark', north, t + 0.6 + s * 2.4, 0.12, 0.08, 1.8, 0.1, pl + 1.95); // window frame
+  onWall(bag, kit, 'dark', north, t + 0.6, 0.12, 4.9, 0.08, 0.1, pl + 2.85);
+  onWall(bag, kit, '#5a3820', north, t + 0.6, 0.22, 4.9, 1.0, 0.3, pl + 0.5);       // counter front
+  onWall(bag, kit, 'stone', north, t + 0.6, 0.3, 5.0, 0.06, 0.5, pl + 1.03);
+  out.signs.push(signOn(kit, north, t - 2.75, pl + 1.45, 0.06, { text: 'NESCAFÉ', sub: 'freshly brewed coffee', w: 1.25, h: 0.9, bg: '#3a2418', fg: '#ffffff' }));
+  // "NESCAFÉ" letters on the front roof slope, under a black bar on two posts
+  out.signs.push(signOn(kit, north, t, EAVE + 0.12, 0.55, { text: 'NESCAFÉ', w: 4.4, h: 0.72, bg: '#2b2b2b', fg: '#ffffff' }));
+  onWall(bag, kit, 'dark', north, t, 0.5, 4.8, 0.1, 0.12, EAVE + 1.0);
+  for (const s of [-1, 1]) onWall(bag, kit, 'dark', north, t + s * 2.2, 0.45, 0.07, 1.0, 0.07, EAVE + 0.5);
+  out.doors.push({ name: 'NesCafe counter', pos: kit.onEdge(north, t, 2.4) });
+  kit.door(bag, east, east.len / 2, 1.0, 2.2);                                // service door on the east
   { const [x, z] = kit.onEdge(east, 2.2, 0.2); props.add('acUnit', x, z, faceYaw(east.normal), 1, 2.2); }
 
-  // seating out front: picnic tables + benches, bins, a lamp
+  // seating out front: picnic tables, a bench, bins, a lamp, bikes
   const along = (tt: number, o: number) => kit.onEdge(north, tt, o);
-  for (const [tt, o] of [[2.5, 4.2], [6.5, 4.2], [2.5, 7.4], [6.5, 7.4]] as [number, number][]) { const [x, z] = along(tt, o); picnicTable(bag, kit, x, z, north.rotY); }
-  { const [x, z] = along(9.6, 2.0); props.add('dustbin', x, z, 0); }
-  { const [x, z] = along(-0.8, 3.0); props.add('lampPost', x, z, 0); }
-  { const [x, z] = along(-1.2, 6.0); props.add('bench', x, z, -Math.PI / 2 + north.rotY); }
-  for (const k of [0, 1, 2]) { const [x, z] = along(-1.5, 9 + k * 0.8); props.add('parkedBike', x, z, Math.PI / 2 + north.rotY); }
+  for (const [tt, o] of [[2.5, 4.6], [6.8, 4.6], [2.5, 7.8], [6.8, 7.8]] as [number, number][]) { const [x, z] = along(tt, o); picnicTable(bag, kit, x, z, north.rotY); }
+  { const [x, z] = along(9.6, 2.4); props.add('dustbin', x, z, 0); }
+  { const [x, z] = along(-1.2, 3.0); props.add('lampPost', x, z, 0); }
+  { const [x, z] = along(-1.4, 6.0); props.add('bench', x, z, -Math.PI / 2 + north.rotY); }
+  for (const k of [0, 1, 2]) { const [x, z] = along(-1.7, 9 + k * 0.8); props.add('parkedBike', x, z, Math.PI / 2 + north.rotY); }
 }
 
 // ====================================================================== DAU General Clinic
@@ -533,7 +747,13 @@ function shopRow(bag: GeoBag, kit: KitT, props: Props, row: { fp: Ring; fronts: 
     for (const e of all) kit.bandAlong(bag, e, top + 0.52, 0.24, 0.08, 'band');
     for (const e of all) if (e !== north && e.normal[1] > 0.5) for (const t of bays(e.len, 3, 1.5)) win(bag, kit, e, t, pl + 1.7, 0.9, 0.6, false);
 
-    const W = north.len / fronts.length;
+    if (!fronts.length) {
+      // shuttered: one rolled-down shutter across the front, a plain cream fascia
+      onWall(bag, kit, 'metal', north, north.len / 2, 0.05, north.len - 1.2, 2.4, 0.08, pl + 1.2);
+      for (let y = pl + 0.25; y < pl + 2.4; y += 0.3) onWall(bag, kit, '#6d7378', north, north.len / 2, 0.1, north.len - 1.25, 0.03, 0.02, y);
+      onWall(bag, kit, 'metal', north, north.len / 2, 0.14, north.len - 1.1, 0.26, 0.26, pl + 2.5);
+    }
+    const W = north.len / Math.max(1, fronts.length);
     fronts.forEach((f, i) => {
       const t = W * (i + 0.5), ow = W - 0.8;
       onWall(bag, kit, 'dark', north, t, 0.03, ow, 2.35, 0.08, pl + 1.18);              // open shutter

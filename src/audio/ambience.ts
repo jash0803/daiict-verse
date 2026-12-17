@@ -5,7 +5,7 @@
  * - Cycle bell / scooter horn on `Space`, plus a 🔔 button in the ride buttons on phones.
  * - Ride sounds (sfx.ts ride()): cycle tyre roll by surface, chain whirr, freewheel ticks, brake squeal;
  *   scooter starter, putt-putt engine that revs with speed and throttle; wind at speed.
- * - Birds, koels and peacock calls near the woods and gardens by day; crickets at night.
+ * - Birds and koels near the woods and gardens by day; crickets at night.
  * - The electric class bell at each period change of the NPC bell schedule (people.ts), louder near LTs, CEP and Labs.
  * - Canteen chatter near the Cafeteria, NesCafe, OAT and shops, loudest at meal times.
  * - Rain hiss and thunder from weather.ts.
@@ -53,7 +53,6 @@ export class Ambience {
   private accel = 0;
   private envT = 0;
   private birdIn = 3;
-  private peacockIn = 12;
   private lastHour = -1;
   private bellWanted: boolean;
   private shownVehicle = '';
@@ -69,9 +68,10 @@ export class Ambience {
   private pos = { x: 0, z: 0 };
 
   constructor(private o: AmbienceOptions) {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}') as { volume?: number; muted?: boolean };
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}') as { volume?: number; muted?: boolean; v?: number };
     const flag = new URLSearchParams(location.search).get('audio');
-    this.volume = saved.volume ?? 0.1;
+    // Default 10%. Volumes saved before the v2 default (no `v`) are dropped so everyone starts at 10% once.
+    this.volume = saved.v === 2 ? saved.volume ?? 0.1 : 0.1;
     this.muted = flag === 'mute' ? true : saved.muted ?? false;
     this.bellWanted = flag === 'bell';
 
@@ -128,7 +128,7 @@ export class Ambience {
   setVolume(v: number, muted: boolean) {
     this.volume = v;
     this.muted = muted;
-    localStorage.setItem(KEY, JSON.stringify({ volume: v, muted }));
+    localStorage.setItem(KEY, JSON.stringify({ volume: v, muted, v: 2 }));
     dispatchEvent(new CustomEvent('verse:volume', { detail: { volume: v, muted } }));
     if (!muted && !this.sfx) void this.start();
     this.sfx?.setVolume(v);
@@ -181,16 +181,11 @@ export class Ambience {
     if ((this.envT -= dt) <= 0) { this.envT = 0.25; this.updateEnvironment(p, sky, playing); }
     s.tick(this.levels.chatter > 0.02);
 
-    // Birds and peacocks are one-shots spaced by how "birdy" this spot is.
+    // Birds are one-shots (the synth peacock was dropped: it sounded like a siren) spaced by how "birdy" this spot is.
     if (this.levels.birds > 0.05) {
       if ((this.birdIn -= dt) <= 0) {
         this.birdIn = (1.5 + Math.random() * 5) / this.levels.birds;
         if (sky.hour < 10 && Math.random() < 0.25) s.koel(this.levels.birds); else s.birdChirp(this.levels.birds);
-      }
-      if ((this.peacockIn -= dt) <= 0) {
-        const dawnDusk = (sky.hour > 6 && sky.hour < 8.5) || (sky.hour > 17.5 && sky.hour < 19.5);
-        this.peacockIn = (dawnDusk ? 15 : 35) + Math.random() * 30;
-        s.peacock(Math.min(1, this.levels.birds * 1.3));
       }
     }
     if (this.debug) this.renderDebug();

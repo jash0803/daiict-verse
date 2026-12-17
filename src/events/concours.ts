@@ -725,7 +725,7 @@ export function build(ctx: EventContext): EventStage {
     if (!detail.handled) ctx.toast(pick(TEXT.soon), TEXT.icon[here]);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.code !== 'KeyI' || !here || btn.hidden || e.repeat) return;
+    if (e.code !== 'KeyE' || !here || btn.hidden || e.repeat) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     launch();
@@ -769,7 +769,7 @@ export function build(ctx: EventContext): EventStage {
       for (const s of spots) if (Math.hypot(player.x - s.at[0], player.z - s.at[1]) < PLAY_R) next = s.game;
       if (next !== here) {
         here = next;
-        if (here) btn.innerHTML = `<kbd>I</kbd> ${TEXT.icon[here]} ${TEXT.prompt[here]}`;
+        if (here) btn.innerHTML = `<kbd>E</kbd> ${TEXT.icon[here]} ${TEXT.prompt[here]}`;
       }
       const busy = !!(hudPrompt && !hudPrompt.hidden && hudPrompt !== btn) || !!document.querySelector('.sys-modal:not([hidden])');
       btn.hidden = !here || busy;

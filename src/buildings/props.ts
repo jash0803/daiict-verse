@@ -61,6 +61,22 @@ const GLOW: Partial<Record<PropKind, () => THREE.BufferGeometry>> = {
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
+/** Pools of light on the ground under each glowing head at night: [local head x, z, pool radius]. */
+const POOL: Partial<Record<PropKind, [number, number, number]>> = { lampPost: [0, 0, 3.6], streetLight: [0, 1.45, 6.5] };
+function poolTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.35, '#9a9a9a');
+  grad.addColorStop(0.7, '#2a2a2a');
+  grad.addColorStop(1, '#000');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
 function build(kind: PropKind): THREE.BufferGeometry {
   const parts = KINDS[kind]();
   const geos = parts.map(({ g, color }) => {
@@ -82,6 +98,11 @@ export class Props {
   private items = new Map<PropKind, PropItem[]>();
   private meshes = new Map<PropKind, THREE.InstancedMesh>();
   private glowMat = new THREE.MeshLambertMaterial({ color: '#fff3d6', emissive: '#ffd9a0', emissiveIntensity: 0 });
+  /** Additive warm light pools on the ground (one draw for every lamp on campus). */
+  private poolMat = new THREE.MeshBasicMaterial({
+    color: '#ffc477', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+  });
 
   /** rotY uses three.js convention: local +z (front) ends up pointing at (sin rotY, cos rotY). */
   add(kind: PropKind, x: number, z: number, rotY = 0, s = 1, y = 0) {
@@ -117,8 +138,17 @@ export class Props {
     const group = new THREE.Group();
     group.name = 'props';
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const pools: THREE.Matrix4[] = [];
     for (const [kind, list] of this.items) {
       if (!list.length) continue;
+      const pool = POOL[kind];
+      if (pool) {
+        for (const p of list) {
+          const [hx, hz, r] = pool, c = Math.cos(p.rotY), sn = Math.sin(p.rotY);
+          const x = p.x + (hx * c + hz * sn) * p.s, z = p.z + (-hx * sn + hz * c) * p.s;
+          pools.push(new THREE.Matrix4().makeScale(r * 2, 1, r * 2).setPosition(x, p.y + 0.19, z));
+        }
+      }
       const mesh = new THREE.InstancedMesh(build(kind), new THREE.MeshLambertMaterial({ vertexColors: true }), list.length);
       mesh.name = `props:${kind}`;
       list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rotY), s.setScalar(p.s))));
@@ -133,10 +163,24 @@ export class Props {
         group.add(gm);
       }
     }
+    if (pools.length) {
+      this.poolMat.alphaMap = poolTexture();
+      const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.poolMat, pools.length);
+      pools.forEach((mm, i) => pm.setMatrixAt(i, mm));
+      pm.name = 'props:lightPools';
+      pm.renderOrder = 3;
+      pm.visible = false;
+      group.add(pm);
+      this.pools = pm;
+    }
     return group;
   }
 
+  private pools: THREE.InstancedMesh | null = null;
+
   setNight(night: number) {
     this.glowMat.emissiveIntensity = night * 1.6;
+    this.poolMat.opacity = Math.max(0, night - 0.2) * 0.5;
+    if (this.pools) this.pools.visible = night > 0.2;
   }
 }

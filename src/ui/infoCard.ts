@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Campus } from '../world/types';
-import { pointInRing, ringBounds, type Ring, type Vec2 } from '../world/geo';
+import { ringBounds, type Ring, type Vec2 } from '../world/geo';
 import type { Places, Place } from '../systems/places';
 import type { Shop } from '../systems/shops';
 import type { Career } from '../systems/progress';
@@ -9,10 +9,9 @@ import type { Waypoint } from './waypoint';
 import { GUIDE, GUIDE_TEXT, TOUR, TOUR_REWARD, type GuideEntry } from '../content/guide';
 
 /**
- * F3 fresher guide: tap or click a building (or the "You're near" card, or press F) for an info card with
- * what happens there, timings and fresher tips. Also runs the "Fresher tour", a waypoint chain through
- * TOUR that reuses the shared Waypoint. Costs nothing per frame beyond a distance check; the building
- * pick is a short ray-march that runs only on a tap.
+ * F3 fresher guide: click/tap the "You're near" card (or press Tab) to toggle an info card with what
+ * happens there, timings and fresher tips. Tapping the 3D world does not open it. Also runs the
+ * "Fresher tour", a waypoint chain through TOUR that reuses the shared Waypoint.
  *
  * Near a building, F (or tapping the "You're near" card on phones) is the main way in.
  * Debug: `?guide=<entry id | Places id>` opens that card once you enter campus; `?guide=tour` starts the tour.
@@ -33,7 +32,6 @@ export interface InfoCardOptions {
 interface Target { name: string; ring?: Ring; height: number; box: { minX: number; maxX: number; minZ: number; maxZ: number } }
 
 const TOUR_KEY = 'daiict-verse:tour';
-const TAP_PX = 10, TAP_MS = 350, MAX_RAY = 320, STEP = 0.75;
 
 export class InfoCard {
   private card: HTMLDivElement;
@@ -46,9 +44,6 @@ export class InfoCard {
   private px = 0;
   private pz = 0;
   private openId = '';
-  private down: { x: number; y: number; t: number; id: number } | null = null;
-  private ray = new THREE.Raycaster();
-  private ndc = new THREE.Vector2();
   private tour: { step: number; done: boolean; on: boolean };
   private chipText = '';
   private chipTimer = 0;
@@ -68,7 +63,8 @@ export class InfoCard {
     this.card.id = 'info-card';
     this.card.hidden = true;
     this.card.setAttribute('role', 'dialog');
-    o.hud.appendChild(this.card);
+    // Sits just above the speed + radio row (anchored to the bottom-left stack).
+    (o.hud.querySelector('.bottom-left') ?? o.hud).appendChild(this.card);
 
     this.chip = document.createElement('button');
     this.chip.id = 'tour-chip';
@@ -85,20 +81,14 @@ export class InfoCard {
     if (near) {
       near.classList.add('guide-tappable');
       near.title = GUIDE_TEXT.tapHint;
-      near.addEventListener('click', () => this.openNearest());
+      near.addEventListener('click', () => (this.card.hidden ? this.openNearest() : this.close()));
     }
 
-    // Tap / click on the world (a short press that didn't drag the camera).
-    o.canvas.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
-    o.canvas.addEventListener('pointerup', (e) => {
-      const d = this.down;
-      this.down = null;
-      if (!d || d.id !== e.pointerId || !this.active) return;
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_PX || performance.now() - d.t > TAP_MS) return;
-      this.pick(e.clientX, e.clientY);
-    });
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.card.hidden) this.close(); });
   }
+
+  /** True while a building info card is showing. */
+  get isOpen() { return !this.card.hidden; }
 
   /** True while the game loop is calling update() (i.e. playing). */
   private get active() { return performance.now() - this.live < 1500; }
@@ -113,7 +103,7 @@ export class InfoCard {
       if (p === 'tour') this.startTour(true);
       else this.openEntry(this.byId(p), this.o.places.get(p)?.name ?? (this.byId(p)?.title.replace('{name}', '') || p), this.o.places.get(p) ?? null);
     }
-    if (this.o.input.tapped('KeyF')) this.card.hidden ? this.openNearest() : this.close();
+    if (this.o.input.tapped('Tab')) this.card.hidden ? this.openNearest() : this.close();
 
     if (!this.tour.on) return;
     const stop = this.tourTarget();
@@ -126,35 +116,6 @@ export class InfoCard {
       if (text !== this.chipText) { this.chipText = text; this.chip.textContent = text; }
       this.chip.hidden = false;
     }
-  }
-
-  // ---------- picking ----------
-  private pick(cx: number, cy: number) {
-    const r = this.o.canvas.getBoundingClientRect();
-    this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    this.ray.setFromCamera(this.ndc, this.o.camera);
-    const { origin: o, direction: d } = this.ray.ray;
-    const p = new THREE.Vector3();
-    for (let t = 0.5; t < MAX_RAY; t += STEP) {
-      p.copy(o).addScaledVector(d, t);
-      if (p.y < 3) { const s = this.shopAt(p.x, p.z, p.y <= 0 ? 5 : 2.5); if (s) return this.openShop(s); }
-      for (const b of this.buildings) {
-        if (p.y > b.height || p.x < b.box.minX || p.x > b.box.maxX || p.z < b.box.minZ || p.z > b.box.maxZ) continue;
-        if (pointInRing(p.x, p.z, b.ring!)) return this.openTarget(b);
-      }
-      if (p.y <= 0) {
-        for (const a of this.areas)
-          if (p.x >= a.box.minX && p.x <= a.box.maxX && p.z >= a.box.minZ && p.z <= a.box.maxZ && pointInRing(p.x, p.z, a.ring!)) return this.openTarget(a);
-        const gate = this.o.places.get('gate');
-        if (gate && Math.hypot(gate.center[0] - p.x, gate.center[1] - p.z) < 18) return this.openEntry(this.byPlace.get('gate'), gate.name, gate);
-        return; // tapped plain ground / road
-      }
-    }
-  }
-
-  private shopAt(x: number, z: number, r: number): Shop | null {
-    for (const s of this.o.shops) if (!s.place.ring && Math.hypot(s.place.center[0] - x, s.place.center[1] - z) < r) return s;
-    return null;
   }
 
   private openTarget(t: Target) {
@@ -293,14 +254,14 @@ function injectCss() {
   s.id = 'info-card-css';
   s.textContent = `
 .place-card.guide-tappable { pointer-events: auto; cursor: pointer; }
-.place-card.guide-tappable small::after { content: ' · PRESS F FOR INFO'; }
+.place-card.guide-tappable small::after { content: ' · PRESS TAB FOR INFO'; }
 #info-card {
-  position: absolute; top: 74px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 24px));
-  max-height: calc(100% - 300px); overflow: auto; padding: 14px 16px; border-radius: 16px; pointer-events: auto;
+  position: absolute; left: 0; bottom: calc(100% + 8px); width: min(380px, calc(100vw - 28px));
+  max-height: calc(100vh - 340px); overflow: auto; padding: 14px 16px; border-radius: 16px; pointer-events: auto;
   background: var(--glass); backdrop-filter: blur(10px); color: var(--ink); box-shadow: 0 10px 30px rgba(0,0,0,.25);
   font: 400 14px 'DM Sans', sans-serif; animation: ic-in .18s ease-out;
 }
-@keyframes ic-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes ic-in { from { opacity: 0; transform: translateY(6px); } }
 .ic-head { display: flex; align-items: center; gap: 10px; }
 .ic-icon { font-size: 28px; line-height: 1; }
 .ic-title { flex: 1; min-width: 0; }
@@ -324,8 +285,20 @@ function injectCss() {
 }
 @media (max-width: 700px) {
   #tour-chip { bottom: 318px; }
-  #info-card { top: 64px; max-height: calc(100% - 330px); padding: 12px 14px; font-size: 13px; }
-  .ic-title strong { font-size: 18px; }
+  /* Phones: exactly as wide as the speed/radio row below it, compact type, short so the map stays visible. */
+  #info-card { right: 0; width: auto; min-width: 200px; max-height: min(42vh, calc(100vh - 260px)); padding: 9px 11px; border-radius: 12px; font-size: 11.5px; }
+  .ic-head { gap: 7px; }
+  .ic-icon { font-size: 20px; }
+  .ic-title small { font-size: 8.5px; letter-spacing: .12em; }
+  .ic-title strong { font-size: 15px; }
+  .ic-x { width: 24px; height: 24px; font-size: 11px; }
+  .ic-what { margin: 6px 0 4px; line-height: 1.3; }
+  .ic-time { font-size: 11px; margin-bottom: 4px; }
+  .ic-tips { font-size: 11px; padding-left: 15px; line-height: 1.3; }
+  .ic-menu { gap: 4px; margin-top: 6px; }
+  .ic-menu span { font-size: 10.5px; padding: 3px 8px; }
+  .ic-acts { gap: 6px; margin-top: 8px; }
+  .ic-btn { min-height: 32px; font-size: 11.5px; padding: 6px 10px; border-radius: 8px; }
   .place-card.guide-tappable small::after { content: ' · TAP FOR INFO'; }
 }`;
   document.head.appendChild(s);

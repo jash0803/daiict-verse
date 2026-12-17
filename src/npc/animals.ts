@@ -461,6 +461,14 @@ export class Animals {
     }
   }
 
+  /** Ground contact spots for the blob shadows (world/blobShadows.ts): skips anything up a tree or in the air. */
+  *shadowSpots(): Generator<{ x: number; z: number; r: number }> {
+    for (const a of this.agents) {
+      if (a.hidden || a.culled || a.y > 0.45) continue;
+      yield { x: a.x, z: a.z, r: a.sp === 'dog' ? 0.5 : a.sp === 'peacock' ? 0.45 : a.sp === 'squirrel' ? 0.14 : 0.12 };
+    }
+  }
+
   // ------------------------------------------------------------------ rendering
   private render(a: Agent, dt: number) {
     const M = this.meshes;

@@ -78,17 +78,6 @@ body.mg-on #hud, body.mg-on #labels, body.mg-on #stick { visibility: hidden; }
 .mg-btn kbd { font: inherit; font-size: 11px; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 @media (hover: none) { .mg-btn kbd { display: none; } }
 
-/* Built-in Samosa Snatch (?game=demo). */
-.mg-demo-item {
-  position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; border: 0; border-radius: 50%; cursor: pointer;
-  background: radial-gradient(circle at 40% 35%, #fff8e6, #f2c14e); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-  font-size: 40px; line-height: 76px; padding: 0; animation: mg-pop-in 0.18s ease-out; touch-action: none;
-}
-.mg-demo-item.got { animation: mg-got 0.2s ease-out forwards; }
-.mg-demo-item.bad { animation: mg-got 0.2s ease-out forwards; background: #c2452f; }
-@keyframes mg-pop-in { from { transform: scale(0.3); } }
-@keyframes mg-got { to { transform: scale(1.5); opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
-  .mg-card, .mg-toast, .mg-demo-item, .mg-best.new { animation: none; }
+  .mg-card, .mg-toast, .mg-best.new { animation: none; }
 }

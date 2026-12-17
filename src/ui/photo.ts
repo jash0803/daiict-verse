@@ -47,6 +47,7 @@ export class PhotoMode {
   take(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, place: string) {
     // Render and read back in the same task, so the drawing buffer is still valid without preserveDrawingBuffer.
     renderer.render(scene, camera);
+    dispatchEvent(new CustomEvent('verse:photo', { detail: { place } })); // PMMC photowalk steps listen (systems/clubs.ts)
     const src = renderer.domElement;
     const shot = document.createElement('canvas');
     shot.width = src.width;

@@ -115,7 +115,8 @@ export class QuestBoard {
 
   private render() {
     const trackedId = this.o.quests.tracked()?.quest.id;
-    const list = this.o.quests.listed().sort((a, b) => Number(a.done) - Number(b.done));
+    // Club quests live in the Clubs popup (K), not here; they still drive the tracker and waypoint.
+    const list = this.o.quests.listed().filter((x) => !x.quest.id.startsWith('club-')).sort((a, b) => Number(a.done) - Number(b.done));
     const quests = list.map(({ quest: q, done, step }) => {
       const on = q.id === trackedId;
       const w = q.steps[step]?.window, stay = done ? null : this.o.quests.stayProgress(q);

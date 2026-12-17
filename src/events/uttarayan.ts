@@ -15,7 +15,7 @@
  *    points like ref 09. The window runs into the evening for it.
  *  - **Patang bazaar** on the Ground (refs 06–08): a shamiyana stall with a red table cloth, kites stacked on it,
  *    bunches of firkis hanging from the bar, two manja reel stands, and pink manja stretched between posts beside it.
- *  - **Buy and fly.** At the stall (I key or tap) a patang + firki costs ₹20. Your kite then flies over you wherever
+ *  - **Buy and fly.** At the stall (E key or tap) a patang + firki costs ₹20. Your kite then flies over you wherever
  *    you go, and you're in the kite fights: win a *pech* for XP ("Kai po che!"), or lose your kite and buy another.
  *  - **Kite fights.** Every 10–18 s one kite near you gets cut: a "Kai po che!" toast from the winning terrace, and
  *    the *kati patang* drifts down to land somewhere close to you, with a pulsing ring under its landing spot.
@@ -514,7 +514,7 @@ export function build(ctx: EventContext): EventStage {
   const hudPrompt = document.querySelector<HTMLElement>('.sys-prompt');
   const btn = document.createElement('button');
   btn.className = 'sys-prompt';
-  btn.innerHTML = `<kbd>I</kbd> 🪁 ${TEXT.prompt}`;
+  btn.innerHTML = `<kbd>E</kbd> 🪁 ${TEXT.prompt}`;
   btn.hidden = true;
   (hudPrompt?.parentElement ?? hud).appendChild(btn);
   const buy = () => {
@@ -529,7 +529,7 @@ export function build(ctx: EventContext): EventStage {
     ctx.toast(TEXT.bought, '🪁');
   };
   const onKey = (ev: KeyboardEvent) => {
-    if (ev.code !== 'KeyI' || btn.hidden || ev.repeat) return;
+    if (ev.code !== 'KeyE' || btn.hidden || ev.repeat) return;
     if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
     buy();
   };

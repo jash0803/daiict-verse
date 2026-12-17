@@ -116,7 +116,7 @@ export const GUIDE: GuideEntry[] = [
     id: 'wing', title: '{name}', icon: '🛏️', kind: 'Boys hostel', names: ['A Wing', 'B Wing', 'C Wing', 'D Wing', 'E Wing', 'F Wing', 'G Wing', 'H Wing'],
     what: 'Boys\' hostel wing: 3 floors of rooms, common rooms and the wing rivalry that never ends.',
     timings: 'Open 24×7 for residents; visitor rules apply',
-    tips: ['Learn your wingmates\' names in week 1. They\'re your family now.', 'Wing tally in races is serious business.'],
+    tips: ['Learn your wingmates\' names in week 1. They\'re your family now.', 'Wing night chai sessions are serious business.'],
   },
   {
     id: 'lm', title: 'Block L & M', icon: '🛏️', kind: 'Hostel', names: ['Block L & M'],
@@ -141,7 +141,7 @@ export const GUIDE: GuideEntry[] = [
   { id: 'tulip', title: 'Tulip Garden', icon: '🌷', kind: 'Garden', names: ['Tulip Garden'], what: 'A quiet garden to sit, call home, or pretend to read.', timings: 'Always open', tips: ['Peacocks own this garden. You\'re visiting.'] },
   { id: 'ltparking', title: 'LT Parking', icon: '🅿️', kind: 'Parking', names: ['LT Parking'], what: 'Cycle and two-wheeler parking near the LTs.', timings: 'Always open', tips: ['Lock your cycle. Seriously. Both wheels.'] },
   { id: 'gate', title: 'Main Gate', icon: '🚪', kind: 'Entrance', places: ['gate'], what: 'The main entrance. Guards check ID cards; autos wait just outside.', timings: 'Open 24×7, ID checks at night', tips: ['Carry your ID card everywhere. The guard remembers faces, not names.'] },
-  { id: 'facres', title: '{name}', icon: '🏡', kind: 'Faculty housing', names: ['Faculty Residence 1', 'Faculty Residence 2', 'Faculty Residence 3', 'Faculty Residence 4'], what: 'Homes for faculty families. Residential area: keep it quiet.', timings: 'Residents only', tips: ['No races through here, please. Kids play outside.'] },
+  { id: 'facres', title: '{name}', icon: '🏡', kind: 'Faculty housing', names: ['Faculty Residence 1', 'Faculty Residence 2', 'Faculty Residence 3', 'Faculty Residence 4'], what: 'Homes for faculty families. Residential area: keep it quiet.', timings: 'Residents only', tips: ['No speeding through here, please. Kids play outside.'] },
   { id: 'utility', title: '{name}', icon: '⚡', kind: 'Utility', names: ['Substation', 'DG Room'], what: 'Power for the campus. When the lights flicker, this is where someone is running.', timings: 'Staff only', tips: ['Not a hangout. Respect the danger board.'] },
   { id: 'net', title: 'Net House', icon: '🌱', kind: 'Nursery', names: ['Net House'], what: 'Shade-net nursery where the campus plants are grown.', timings: 'Staff only', tips: ['Every tree on campus started somewhere. Probably here.'] },
 ];
@@ -152,7 +152,7 @@ export const GUIDE_TEXT = {
   tour: '🧭 Fresher tour',
   tourResume: '🧭 Resume tour',
   close: 'Close',
-  tapHint: 'Walk up to a building and press F (or tap "You\'re near") for its info',
+  tapHint: 'Walk up to a building and press Tab (or tap "You\'re near") for its info',
   tourStart: 'Fresher tour shuru! Follow the 📍 waypoint.',
   tourStop: (n: number, total: number, name: string) => `Tour stop ${n}/${total}: ${name}`,
   tourNext: (name: string) => `Next stop: ${name}`,

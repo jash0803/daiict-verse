@@ -4,7 +4,7 @@
 
 > An unofficial, student-made campus playground. It is not affiliated with or endorsed by DA-IICT / Dhirubhai Ambani University.
 
-The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings, a third-person character, and a campus full of students, animals, quests, races and festivals. It's built **phones first**, because most people will open it from a WhatsApp or Instagram link.
+The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings, a third-person character, and a campus full of students, animals, quests, minigames and festivals. It's built **phones first**, because most people will open it from a WhatsApp or Instagram link.
 
 ---
 
@@ -38,7 +38,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 - **Quests.** The first-day chain (the guard checks your ID, you find your hostel wing, attend a lecture, then eat lunch) unlocks free roam. Side quests include Maggi at Kaka's, library hours, golden hour at the Lotus Pond, a Faculty Block tour, a NesCafe night-owl run and Synapse rehearsal at the OAT.
 - **Levels and ₹ wallet.** Earn XP and pocket money to go from Fresher to Sophomore, Junior, Senior and Alumni.
 - **Campus shops.** Buy food at the Cafeteria, Kaka's Shop, NesCafe, the Amul Parlour, the Juice Centre, Laxmi Bakery and Kool Cafe: thali, cutting chai, Maggi, bun maska, lassi, sugarcane juice and more.
-- **Races.** The Bell sprint (from your wing to an LT before the bell) and the Gate dash (from the Main Gate to the Cafeteria), on foot or by cycle. Each has a leaderboard of your best times, and there's a daily hostel-wing tally.
+- **Campus Round.** A scooter time trial from the Main Gate round the whole loop road and back, dodging cows, cones, peacocks and cyclists, and slowing for the speed breakers. Start it from the 🛵 ring on the boulevard just inside the gate.
 - **Achievements.** 16 of them, from *First Steps* and *Maggi Monk* to *Wing Pride*, *Alumni* and the Synapse fest tee.
 - **Saving.** Progress, wallet, quests and your character are saved in your browser.
 
@@ -53,7 +53,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 
 **HUD and extras**
 - **Minimap and full campus map.** Press `M` for the full map. Click a building, or pick one from the Buildings list, to teleport to its door. Click open ground to set a waypoint. The HUD shows where you are ("You're near: Cafeteria") and floating building names.
-- **Journal.** Press `J` to see your quests, festivals, achievements, races and the wing tally. Press `E` to talk, shop or start a race.
+- **Journal.** Press `J` to see your quests, festivals and achievements. Press `E` to talk or shop.
 - **Photo mode.** Press `P` to take a picture of the campus with a caption, and download it as a PNG.
 - **Campus radio.** Press `R`, or tap 📻 in the top bar, to play Gujarati music. **Desi Dhamaka** plays garba, dayro and folk (Char Char Bangdi, Kinjal Dave, Geeta Rabari), and **Gujarati FM** plays everyday Gujarati hits (Khalasi, Vhalam Aavo Ne, Chhello Divas). Songs stream from official YouTube uploads, so no audio ships with the game.
 - **Your own character.** Pick a name and your shirt, skin and pants colours.
@@ -70,8 +70,8 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 | Drag / scroll | Look around / zoom |
 | `C` | Get on or off the cycle |
 | `V` | Get on or off the scooter |
-| `E` | Interact: talk, shop, start a race |
-| `J` | Journal (quests, festivals, achievements, races) |
+| `E` | Interact: talk, shop, start a minigame |
+| `J` | Journal (quests, festivals, achievements) |
 | `M` | Full map |
 | `P` | Photo mode |
 | `R` | Radio |
@@ -79,7 +79,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 
 ## Where it's headed
 
-DA-IICT Verse is meant to be a **chill sandbox**. There's no ending: you wander, do quests, race, and hang out. You start as a **Fresher** at the Main Gate and level up to Alumni.
+DA-IICT Verse is meant to be a **chill sandbox**. There's no ending: you wander, do quests, play minigames, and hang out. You start as a **Fresher** at the Main Gate and level up to Alumni.
 
 It stays a **static site**: no backend, accounts, server leaderboards or chat. Sharing happens through screenshots and easter eggs people talk about. The detailed feature queue lives in **[docs/IDEAS.md](docs/IDEAS.md)**, and the building queue in [docs/BUILDING_AGENTS.md](docs/BUILDING_AGENTS.md).
 
@@ -89,7 +89,7 @@ It stays a **static site**: no backend, accounts, server leaderboards or chat. S
 | 2 | OSM map pipeline: buildings, paths, areas, trees | Done |
 | 3 | Collision against footprints and camera walls | Done |
 | 4 | Hand-built landmarks, NPC students and staff, campus animals | Done (a final pass on the small leftover structures is still to come) |
-| 5 | Quests (first-day chain), ₹ wallet, XP levels, shops, races, achievements, full map | Done |
+| 5 | Quests (first-day chain), ₹ wallet, XP levels, shops, achievements, full map | Done |
 | 6 | Polish: loading screen, mobile quality presets, live weather, sounds, photo frames | Mostly done (sounds and photo frames are next) |
 | 7 | Festivals engine with Synapse, Navratri and Concours stages | Done |
 | 8 | Easter eggs, cosmetics, minigames (garba, cricket, penalties), more event stages | Planned |
@@ -153,7 +153,7 @@ src/
     index.ts            Registry of the modules
   player/               Rigged character, cycle and scooter, keyboard/mouse/touch input
   npc/                  Students and staff (bell schedule, walk graph) and campus animals
-  systems/              Quests, levels and wallet, shops, races, achievements, festivals engine, quality presets, saving
+  systems/              Quests, levels and wallet, shops, achievements, festivals engine, quality presets, saving
   events/               Festival stage modules (synapse, navratri, concours), lazy-loaded only while live
   content/              All game text: NPC lines, quests, shops, achievements, festivals, loading tips
   audio/                Radio stations

@@ -4,7 +4,7 @@ import { closestOnSegment, distToPolyline, pointInRing, ringCentroid, type Ring,
 import { WINGS } from '../content/quests';
 
 /**
- * Named spots that quests, races and shops point at. Buildings count as "reached" when you are within
+ * Named spots that quests and shops point at. Buildings count as "reached" when you are within
  * DOOR_M of the footprint, since you can't walk inside a solid footprint.
  */
 export interface Place {
@@ -13,7 +13,7 @@ export interface Place {
   /** Footprint (buildings) or outline (areas). Point places have none. */
   ring?: Ring;
   center: Vec2;
-  /** A walkable spot just outside the place, used for markers, waypoints and race checkpoints. */
+  /** A walkable spot just outside the place, used for markers and waypoints. */
   door: Vec2;
   /** For point places (and as the extra margin around rings). */
   radius: number;

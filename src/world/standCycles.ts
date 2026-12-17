@@ -1,9 +1,10 @@
 /**
- * The cycles parked at stands all over campus are real: walk up to one, press I (or C, or tap the prompt)
+ * The cycles parked at stands all over campus are real: walk up to one, press E (or C, or tap the prompt)
  * and you ride that exact cycle away; it disappears from the rack. Get off near an empty rack slot and it
  * goes back in the rack; get off anywhere else and it stays parked where you left it, ready to take again.
+ * The parked scooters (`parkedBike`) work the same way, with E or V.
  */
-import type { Props } from '../buildings/props';
+import type { Props, PropKind } from '../buildings/props';
 
 /** How close (m) you must stand to a parked cycle to take it. */
 const REACH = 1.8;
@@ -13,6 +14,7 @@ const PARK_SNAP = 4;
 const SLOT_TAKEN = 0.35;
 
 export const CYCLE_TEXT = { take: '🚲 Ride this cycle', park: '🅿️ Park the cycle' };
+export const SCOOTER_TEXT = { take: '🛵 Ride this scooter', park: '🅿️ Park the scooter' };
 
 type Spot = { x: number; z: number; rotY: number };
 
@@ -24,8 +26,8 @@ export class StandCycles {
   /** Where you took it from, until you've ridden away (so "Park" doesn't pop up the moment you mount). */
   private takenAt: { x: number; z: number } | null = null;
 
-  constructor(private props: Props) {
-    this.slots = props.list('parkedCycle').map(({ x, z, rotY }) => ({ x, z, rotY }));
+  constructor(private props: Props, private kind: PropKind = 'parkedCycle') {
+    this.slots = props.list(kind).map(({ x, z, rotY }) => ({ x, z, rotY }));
   }
 
   /** True while riding a cycle taken from a stand. */
@@ -34,7 +36,7 @@ export class StandCycles {
   /** Index of the closest parked cycle within reach, or null. */
   nearest(x: number, z: number): number | null {
     let best: number | null = null, bestD = REACH * REACH;
-    this.props.list('parkedCycle').forEach((c, i) => {
+    this.props.list(this.kind).forEach((c, i) => {
       if (i === this.held) return;
       const d = (c.x - x) ** 2 + (c.z - z) ** 2;
       if (d < bestD) { bestD = d; best = i; }
@@ -44,17 +46,17 @@ export class StandCycles {
 
   /** Take cycle `i` off the rack. Returns where (and facing which way) the rider should sit. */
   take(i: number): { x: number; z: number; heading: number } {
-    const c = this.props.list('parkedCycle')[i];
+    const c = this.props.list(this.kind)[i];
     this.held = i;
     this.takenAt = { x: c.x, z: c.z };
-    this.props.place('parkedCycle', i, null);
+    this.props.place(this.kind, i, null);
     // Prop and player share three.js yaw, and both face local -z: sit on it exactly as parked.
     return { x: c.x, z: c.z, heading: c.rotY };
   }
 
   /** The empty rack slot you'd park in from here, if any. */
   freeSlot(x: number, z: number): Spot | null {
-    const cycles = this.props.list('parkedCycle');
+    const cycles = this.props.list(this.kind);
     let best: Spot | null = null, bestD = PARK_SNAP * PARK_SNAP;
     for (const s of this.slots) {
       const d = (s.x - x) ** 2 + (s.z - z) ** 2;
@@ -79,7 +81,7 @@ export class StandCycles {
   drop(x: number, z: number, heading: number): { x: number; z: number } {
     if (this.held === null) return { x, z };
     const at = this.freeSlot(x, z) ?? { x, z, rotY: heading };
-    this.props.place('parkedCycle', this.held, at);
+    this.props.place(this.kind, this.held, at);
     this.held = null;
     // Step off to the cycle's right-hand side (local +x).
     return { x: at.x + Math.cos(at.rotY) * 0.75, z: at.z - Math.sin(at.rotY) * 0.75 };

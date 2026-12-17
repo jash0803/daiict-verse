@@ -460,12 +460,20 @@ export class Weather {
     // Night skies are already dark: tint less so the night stays night.
     const mix = b.mix * (this.dayish ? 1 : 0.5);
     s.background.copy(base.bg).lerp(b.tint, mix).multiplyScalar(this.dayish ? 1 : 1 - b.mix * 0.3).lerp(_c.set('#e8ecff'), f * 0.6);
-    fog.color.copy(base.fog).lerp(b.tint, mix).multiplyScalar(this.dayish ? 1 : 1 - b.mix * 0.3).lerp(_c.set('#e8ecff'), f * 0.5);
+    // Fog colours are shown raw (see main.ts), so tint toward the tint's on-screen value.
+    fog.color.copy(base.fog).lerp(_t.copy(b.tint).convertLinearToSRGB(), mix).multiplyScalar(this.dayish ? 1 : 1 - b.mix * 0.3).lerp(_c.set('#e8ecff').convertLinearToSRGB(), f * 0.5);
     const wide = base.far > 1000; // ?view= debug framing
     fog.near = wide ? base.near : Math.min(base.near, b.near);
     fog.far = wide ? base.far : Math.min(base.far, b.far);
     if (this.sun) this.sun.intensity = base.sun * b.light + f * 2.5;
     if (this.hemi) this.hemi.intensity = base.hemi * (0.55 + 0.45 * b.light) + f * 1.8;
+  }
+
+  /** 0 clear .. 1 overcast, for the sky dome's clouds. Follows the smoothed weather blend. */
+  get cloudCover(): number {
+    const k = this.state.kind;
+    const extra = k === 'cloudy' ? 0.25 : k === 'rain' || k === 'storm' ? 0.35 : 0;
+    return Math.min(1, 0.32 + this.blend.mix * 0.6 + extra);
   }
 
   /** For DEV/debug panels. */
@@ -474,6 +482,7 @@ export class Weather {
 
 const UMB = ['#1d1d1f', '#1f4e8c', '#b8322a', '#2f7d4f', '#7b4ea8', '#d8a33a', '#1d1d1f', '#3a3f6b', '#c25a8a', '#1d1d1f'];
 const _c = new THREE.Color();
+const _t = new THREE.Color();
 const _m = new THREE.Matrix4();
 
 /** Merge non-indexed geometries with the same attributes (position, normal, color). */

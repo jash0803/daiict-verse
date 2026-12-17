@@ -15,6 +15,8 @@ import * as THREE from 'three';
 import { closestOnSegment, pointInRing, ringCentroid, type Ring, type Vec2 } from '../world/geo';
 import type { ItemModule } from './types';
 import type { PropKind } from './props';
+import { addGroundAO } from '../world/ao';
+import { addSurfaceDetail } from '../world/groundDetail';
 
 // ------------------------------------------------------------------ heights (avoid z-fighting: ≥ 2 cm apart)
 const Y_ROAD = 0.12, Y_MARK = 0.145, Y_ZEBRA = 0.15, Y_KERB = 0.27, Y_PAVER = 0.14, Y_EDGE = 0.18, Y_MEDIAN = 0.22;
@@ -413,6 +415,9 @@ export const item: ItemModule = {
     const bag = new kit.GeoBag();
     for (const c of T.map.keys()) bag.addColor(c, T.geometry(c));
     const group = bag.toGroup('roads-paths', { castShadow: false, receiveShadow: true });
+    // Own material (still one draw call): paver bricks, asphalt grain/patches, leaf litter (world/groundDetail.ts).
+    const surface = addSurfaceDetail(addGroundAO(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.endsWith(':solid')) (o as THREE.Mesh).material = surface; });
 
     // ---------------------------------------------------------------- street furniture (instanced props)
     const blds = campus.buildings.map((b) => b.footprint);

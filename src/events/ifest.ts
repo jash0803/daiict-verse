@@ -37,7 +37,7 @@ interface StallText { id: string; club: string; tag: string; icon: string; color
 const STALLS_TEXT: StallText[] = [
   { id: 'hack', club: 'Hackathon HQ', tag: '36 HRS · REGISTER NOW', icon: '⚡', color: '#e8590c', line: 'Team ka naam "404 Sleep Not Found". Registered!' },
   { id: 'pclub', club: 'Programming Club', tag: 'DEBUG IN 60 SEC', icon: '🐞', color: '#1c7ed6', line: '"Mere laptop pe toh chalta tha." Senior ne dekha: semicolon.' },
-  { id: 'dsc', club: 'Developer Student Club', tag: 'FREE STICKERS!', icon: '🧑‍💻', color: '#2f9e44', line: 'Teen stickers mile! Laptop ab 60% sticker, 40% laptop.' },
+  { id: 'dsc', club: 'Google Developer Group', tag: 'FREE STICKERS!', icon: '🧑‍💻', color: '#2f9e44', line: 'Teen stickers mile! Laptop ab 60% sticker, 40% laptop.' },
   { id: 'ieee', club: 'IEEE Student Branch', tag: 'LINE-FOLLOWER DEMO', icon: '🤖', color: '#0b7285', line: 'Robot line follow kar raha hai. Meri life koi line follow nahi karti.' },
   { id: 'mstc', club: 'Microsoft Student Tech Club', tag: 'TRY THE VR DEMO', icon: '🥽', color: '#5f3dc4', line: 'VR pehna, LT3 mein pahunch gaya. Wahan bhi attendance lag rahi thi.' },
   { id: 'quiz', club: 'Tech Quiz', tag: 'WIN A FEST TEE', icon: '❓', color: '#c2255c', line: '"Linux kisne banaya?" Maine bola Bill Gates. Tee nahi mili.' },

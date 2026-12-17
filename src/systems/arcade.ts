@@ -52,8 +52,9 @@ const SPOTS: SpotDef[] = [
   { game: 'volleyball', icon: '🏐', label: 'Volleyball rally khelo', name: 'Volleyball Rally', blurb: '1-on-1, first to 7. Upar maaro = spike.', unit: 'points', where: 'Volleyball courts · SAC1 end', at: (p) => p.freeNear(volleyballCourt(1).toWorld(-0.8, -10.8), 3) },
   // Basketball: centre court on the north court.
   { game: 'basketball', icon: '🏀', label: 'Basketball khelo', name: 'Basketball', blurb: '45 seconds, kahin se bhi shoot karo. 3 lagaatar = 🔥 double.', unit: 'pts', where: 'Basketball courts · north', at: (p) => p.freeNear(spotWorld('north', 1, 12.4), 3) },
+  // On the boulevard median just inside the Main Gate, clear of the guard's ID check at the gate itself.
+  { game: 'campus-round', icon: '🛵', label: 'Campus Round: scooter lap', name: 'Campus Round', blurb: 'Gate se poora campus ka chakkar, scooter pe. Gaay, cones, mor aur speed breakers se bacho.', unit: 's', where: 'Main Gate · boulevard', at: (p) => { const g = p.get('gate')?.door; return g ? p.freeNear([g[0] - 17, g[1] - 1.6], 4) : null; } },
   { game: 'canteen-rush', icon: '🍛', label: 'Canteen Rush shift lo', name: 'Canteen Rush', blurb: '60 second ki shift. Orders match karo, tips kamao.', unit: '₹ tips', where: 'Cafeteria', at: (p) => p.get('cafeteria')?.door ?? null },
-  { game: 'demo', icon: '🥟', label: 'Samosa Snatch khelo', name: 'Samosa Snatch', blurb: 'Garam samosa tap karo, chai mat chhuna.', unit: 'samosas', where: 'Next to the OAT', at: (p) => { const d = p.get('oat')?.door; return d ? p.freeNear([d[0] + 3, d[1] + 3], 4) : null; } },
 ];
 
 const NEAR_R = 2.4;
@@ -73,7 +74,7 @@ export class Arcade {
   constructor(private o: { scene: THREE.Scene; places: Places; minigames: Minigames; hud: HTMLElement; liveEvent: () => string | null }) {
     this.group.name = 'arcade-spots';
     addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyI' || e.repeat || !this.here || this.o.minigames.active) return;
+      if (e.code !== 'KeyE' || e.repeat || !this.here || this.o.minigames.active) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       this.launch();
@@ -140,7 +141,7 @@ export class Arcade {
       }
       if (this.btn) {
         this.btn.hidden = !next;
-        if (next) this.btn.innerHTML = `${next.def.icon} <span></span> <kbd>I</kbd>`;
+        if (next) this.btn.innerHTML = `${next.def.icon} <span></span> <kbd>E</kbd>`;
         if (next) this.btn.querySelector('span')!.textContent = next.def.label;
       }
     }
