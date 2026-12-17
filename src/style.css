@@ -164,8 +164,9 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body .mm-foot { display: none; } /* tapping the card opens the map */
   body .mm-north { top: 6px; right: 8px; font-size: 11px; }
   body #discovered { width: auto; bottom: 10px; font-size: 10px; white-space: nowrap; }
-  body #mm-nav { bottom: 9px; right: 12px; gap: 5px; }
-  body #hud #mm-nav > #waypoint-chip { font-size: 10px; padding: 2px 7px; }
+  /* One line under the minimap: 📍 distance, then the discovered count. */
+  body #mm-nav { bottom: 8px; right: 14px; gap: 5px; }
+  body #hud #mm-nav > #waypoint-chip { font-size: 9px; padding: 1px 6px; }
   body .rides { bottom: 152px; gap: 6px; }
   body .rides .bike { width: 42px; height: 42px; padding: 0; font-size: 18px; display: grid; place-items: center; }
   body .rides .bike span, body .rides .bike kbd { display: none; }
@@ -186,7 +187,7 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body .hud-info { width: min(210px, calc(100vw - 80px)); }
   /* The top bar (weather, radio, clock, settings) fills the first row, so the left HUD stack starts below it. */
   body .hud-stack { top: 62px; }
-  body .sys-toasts { top: 250px; }
+  body .sys-toasts { max-width: calc(100vw - 180px); } /* right column, beside the 150px level card */
   /* Events: round pulsing badge on the right, under the clock/settings row (the left column is full). */
   body .sys-events-btn { left: auto; right: 12px; top: 62px; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; }
   body .sys-events-btn span:not(.ico) { display: none; }
@@ -205,6 +206,7 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   /* level/quest card: compact, tucked into the very top-left corner beside the top bar (owner 2026-12-17) */
   body #hud .sys-events-btn { top: 50px; right: 10px; width: 38px; height: 38px; }
   body #hud .sys-events-btn .ico { font-size: 18px; }
+  body #hud .sys-toasts { top: 96px; right: 10px; }
   body #hud .hud-stack { top: 10px; left: 10px; gap: 6px; }
   body #hud .sys-status { width: 150px; padding: 6px 9px 7px; border-radius: 10px; }
   body #hud .sys-stat-main { gap: 4px 6px; }
@@ -227,4 +229,30 @@ input::placeholder { color: rgba(246, 239, 226, 0.55); }
   body #hud .place-card { padding: 6px 10px; border-radius: 10px; }
   body #hud .place-card small { font-size: 9px; }
   body #hud .place-card strong { font-size: 14px; }
+}
+
+/* Phones: the whole landing page fits one screen, no scrolling (owner, 2026-12-17). */
+@media (max-width: 720px), (pointer: coarse) {
+  #welcome { height: 100dvh; padding: 14px 16px 10px; gap: 10px; }
+  #welcome .brand-mark { width: 32px; height: 32px; font-size: 19px; }
+  #welcome .eyebrow { font-size: 10px; }
+  #welcome h1 { font-size: clamp(30px, 9vw, 40px); margin: 6px 0 6px; }
+  #welcome .welcome-copy p { font-size: 13px; line-height: 1.4; margin-bottom: 10px; }
+  #welcome #entry-form { padding: 12px 12px 12px; border-radius: 14px; }
+  #welcome form label { font-size: 10px; margin: 10px 0 6px; }
+  #welcome form label:first-child { margin-top: 0; }
+  #welcome input { padding: 9px 12px; font-size: 16px; } /* 16px stops iOS zooming on focus */
+  #welcome .look-picker { gap: 6px; margin-top: 10px; }
+  #welcome .swatch { width: 22px; height: 22px; }
+  #welcome .look-row { gap: 7px; }
+  #welcome .wing-picker { gap: 5px; }
+  #welcome #entry-form .wing { padding: 5px 2px; font-size: 11px; }
+  #welcome .entry-actions { margin-top: 12px; }
+  #welcome .primary { padding: 11px 22px; font-size: 14px; }
+  #welcome .intro-note { margin-top: 8px; font-size: 11px; }
+}
+/* Short phones: drop the tagline and the footnote so the form still fits. */
+@media ((max-width: 720px) or (pointer: coarse)) and (max-height: 620px) {
+  #welcome .welcome-copy p, #welcome .intro-note { display: none; }
+  #welcome h1 { font-size: 30px; }
 }

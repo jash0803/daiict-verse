@@ -1,13 +1,17 @@
 import './systems.css';
+import { COMMITTEES, type CommitteeId } from '../content/events';
 
 /** Festivals the player can start from the Events panel. */
-export type EventsData = { id: string; name: string; icon: string; blurb: string; live: boolean }[];
+export type EventsData = { id: string; name: string; icon: string; blurb: string; color: string; committee: CommitteeId; live: boolean }[];
 export interface ShopView {
   name: string;
   greeting: string;
   approx: boolean;
   items: { id: string; name: string; price: number; blurb: string; perk?: string }[];
 }
+
+/** Same breakpoint as the phone HUD in systems.css / style.css. */
+const PHONE = matchMedia('(max-width: 720px), (pointer: coarse)');
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -104,6 +108,7 @@ export class SystemsHud {
   setTrackerHandler(fn: () => void) { this.onTracker = fn; }
 
   toast(text: string, icon = '', kind: 'info' | 'gold' | 'xp' | 'money' = 'info') {
+    if (PHONE.matches) return this.phoneToast(text, icon, kind);
     const t = document.createElement('div');
     t.className = `sys-toast ${kind}`;
     t.innerHTML = `${icon ? `<span class="ico">${icon}</span>` : ''}<span>${esc(text)}</span>`;
@@ -111,6 +116,37 @@ export class SystemsHud {
     while (this.toasts.children.length > 5) this.toasts.lastElementChild!.remove();
     setTimeout(() => t.classList.add('out'), kind === 'gold' ? 4200 : 2600);
     setTimeout(() => t.remove(), kind === 'gold' ? 4700 : 3100);
+  }
+
+  /** Phones: one toast at a time, never a stack. Rewards that arrive with a bigger toast
+   *  ("Quest done" + "+40 XP" + "+₹20") ride along as chips; a bigger toast replaces a smaller one. */
+  private phoneTimers: number[] = [];
+  private phoneToast(text: string, icon: string, kind: 'info' | 'gold' | 'xp' | 'money') {
+    const rank = { xp: 0, money: 0, info: 1, gold: 2 }[kind];
+    const cur = this.toasts.firstElementChild as HTMLDivElement | null;
+    const live = cur && !cur.classList.contains('out');
+    const curRank = Number(cur?.dataset.rank);
+    if (live && (rank < curRank || (rank === 0 && curRank === 0))) {
+      const chip = document.createElement('small');
+      chip.className = `sys-chip ${kind}`;
+      chip.textContent = `${icon} ${text}`.trim();
+      cur!.querySelector('.sys-chips')!.append(chip);
+      this.armPhoneToast(cur!, curRank === 2 ? 4200 : 2600);
+      return;
+    }
+    const t = document.createElement('div');
+    t.className = `sys-toast ${kind}`;
+    t.dataset.rank = String(rank);
+    t.innerHTML = `${icon ? `<span class="ico">${icon}</span>` : ''}<span class="sys-toast-body"><span>${esc(text)}</span><span class="sys-chips"></span></span>`;
+    this.toasts.replaceChildren(t);
+    this.armPhoneToast(t, kind === 'gold' ? 4200 : 2600);
+  }
+  private armPhoneToast(t: HTMLDivElement, ms: number) {
+    this.phoneTimers.forEach(clearTimeout);
+    this.phoneTimers = [
+      window.setTimeout(() => t.classList.add('out'), ms),
+      window.setTimeout(() => t.remove(), ms + 500),
+    ];
   }
 
   setPrompt(label: string | null, act: (() => void) | null) {
@@ -175,12 +211,19 @@ export class SystemsHud {
     const f = this.eventsData?.();
     if (!f) return;
     const none = !f.some((x) => x.live);
-    const row = (icon: string, name: string, blurb: string, id: string, on: boolean, label: string) =>
-      `<li><span class="ico">${icon}</span><div><strong>${esc(name)}</strong><span>${esc(blurb)}</span></div><button data-fest="${id}" class="${on ? 'on' : ''}">${label}</button></li>`;
+    const live = f.find((x) => x.live);
+    const row = (x: EventsData[number]) =>
+      `<li class="${x.live ? 'live' : ''}" style="--ev:${x.color}"><span class="ico">${x.icon}</span><div><strong>${esc(x.name)}${x.live ? ' <i class="pill">LIVE</i>' : ''}</strong><span>${esc(x.blurb)}</span></div><button data-fest="${x.id}" class="${x.live ? 'on' : ''}">${x.live ? 'Live' : 'Start'}</button></li>`;
+    const groups = COMMITTEES.map((c) => {
+      const evs = f.filter((x) => x.committee === c.id);
+      if (!evs.length) return '';
+      return `<section class="sys-committee" style="--cm:${c.color}"><h3>${esc(c.name)}<small>${evs.length} event${evs.length > 1 ? 's' : ''}</small></h3>
+        <ul class="sys-quests sys-fests">${evs.map(row).join('')}</ul></section>`;
+    }).join('');
     this.events.innerHTML = `<div class="sys-card wide"><header><div><small>EVENTS</small><h2>What's on campus</h2></div><button class="sys-x" aria-label="Close">✕ <kbd>Esc</kbd></button></header>
-      <div class="sys-body"><p>Pick a fest and campus dresses up for it. A waypoint shows you where.</p><ul class="sys-quests sys-fests">
-        ${row('🚫', 'No festival', 'A regular day on campus.', '', none, none ? 'On' : 'Stop')}
-        ${f.map((x) => row(x.icon, x.name, x.blurb, x.id, x.live, x.live ? 'Live' : 'Start')).join('')}</ul></div></div>`;
+      <div class="sys-body"><p>Pick a fest and campus dresses up for it. A waypoint shows you where.</p>
+        <div class="sys-fest-now"><span class="ico">${live ? live.icon : '🌤️'}</span><div><small>NOW</small><strong>${live ? esc(live.name) : 'A regular day on campus'}</strong></div>${none ? '' : '<button data-fest="">Stop</button>'}</div>
+        ${groups}</div></div>`;
     this.events.querySelector('.sys-x')!.addEventListener('click', () => this.closeModals());
     this.events.querySelectorAll<HTMLButtonElement>('[data-fest]').forEach((b) => b.addEventListener('click', () => { this.onFest?.(b.dataset.fest || null); this.renderEvents(); }));
   }

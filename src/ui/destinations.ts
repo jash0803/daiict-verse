@@ -11,6 +11,8 @@ export interface Destination {
   center: Vec2;
   /** Walkable spot outside the place where the player lands. */
   door: Vec2;
+  /** Minigame spots: drawn as an emoji badge on the map instead of a name. */
+  icon?: string;
 }
 
 const GROUPS: [string, RegExp][] = [

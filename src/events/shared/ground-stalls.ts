@@ -185,7 +185,7 @@ function centroid(ring: Ring): Vec2 {
 }
 
 /** Build the themed stall row on the Ground and add it to `scene`. */
-export function groundStalls(scene: THREE.Scene, groundRing: Ring, theme: StallTheme): GroundStalls {
+export function groundStalls(scene: THREE.Object3D, groundRing: Ring, theme: StallTheme): GroundStalls {
   const [cx, cz] = centroid(groundRing);
   const solid: THREE.BufferGeometry[] = [], fabric: THREE.BufferGeometry[] = [], text: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
   const fronts: Vec2[] = [];

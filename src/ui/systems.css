@@ -107,6 +107,18 @@
 .sys-ach li.on { opacity: 1; }
 .sys-fests .ico { font-size: 22px; width: 30px; text-align: center; flex: none; }
 .sys-ach .ico { font-size: 22px; width: 30px; text-align: center; }
+.sys-fest-now { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(43, 33, 27, 0.06); }
+.sys-fest-now .ico { font-size: 24px; }
+.sys-fest-now > div { flex: 1; min-width: 0; }
+.sys-fest-now strong { display: block; font-size: 15px; }
+.sys-fest-now button { border: 0; border-radius: 999px; background: var(--brick); color: #fff; font: 700 12px 'DM Sans', sans-serif; padding: 7px 14px; cursor: pointer; }
+.sys-committee { margin-top: 16px; border-left: 4px solid var(--cm); padding-left: 12px; }
+.sys-committee h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 17px Fraunces, serif; color: var(--cm); }
+.sys-committee h3 small { margin-left: auto; font: 700 10px 'DM Sans', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); opacity: 0.5; }
+.sys-committee .sys-fests { margin-top: 4px; }
+.sys-committee .sys-fests li:first-child { border-top: 0; }
+.sys-fests li.live { background: color-mix(in srgb, var(--ev) 10%, transparent); border-radius: 12px; padding-left: 8px; padding-right: 8px; margin: 0 -8px; }
+.sys-fests li.live .pill { background: var(--ev); color: #fff; font-style: normal; }
 .sys-tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
 .sys-tabs button { border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(43, 33, 27, 0.08); color: var(--ink); font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
 .sys-tabs button.on { background: var(--ink); color: var(--paper); }
@@ -134,7 +146,17 @@
   .hud-info { width: 210px; }
   .sys-events-btn { top: 12px; left: 212px; height: 58px; padding: 0 14px; }
   .sys-events-btn kbd, .sys-prompt kbd, .sys-status kbd { display: none; }
-  .sys-toasts { top: 190px; }
+  /* Phones: one toast (systemsHud.phoneToast) in the empty right column, clear of the level card and the view centre. */
+  .sys-toasts { top: 84px; left: auto; right: 12px; transform: none; align-items: flex-end; max-width: calc(100vw - 236px); }
+  .sys-toast, .sys-toast.gold { padding: 6px 10px; gap: 6px; font-size: 12px; border-radius: 12px; }
+  .sys-toast .ico { font-size: 15px; }
+  .sys-toast-body { display: grid; gap: 3px; min-width: 0; }
+  .sys-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .sys-chips:empty { display: none; }
+  .sys-chip { font: 700 10px 'DM Sans', sans-serif; padding: 1px 6px; border-radius: 999px; background: rgba(43, 33, 27, 0.08); }
+  .sys-chip.xp { color: #8a5a0e; }
+  .sys-chip.money { color: var(--leaf); }
+  .sys-toast.gold .sys-chip { background: rgba(246, 210, 138, 0.15); color: #f6d28a; }
   .sys-prompt { left: 14px; transform: none; bottom: 124px; } /* above the speedometer + place card */
   .sys-board .cols { grid-template-columns: 1fr; }
 }

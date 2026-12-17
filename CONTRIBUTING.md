@@ -72,7 +72,7 @@ You don't need to write Three.js to help.
 - **Write loading tips.** One-line fresher tips for the loading screen go in `src/content/tips.ts`.
 - **Add a mouse-sensitivity slider** to the ⚙️ settings sheet (`src/ui/settings.ts`).
 - **Add sounds.** Footsteps, the class bell, peacock calls, crickets at night, rain (listen for the `verse:weather` event). Use small CC0 files and credit them (see [Adding audio](#adding-audio)).
-- **Build a stage for a festival that doesn't have one.** Exam week, i.Fest, Uttarayan and Holi only get bunting today. See [Adding a festival stage](#adding-a-festival-stage).
+- **Build a stage for a festival that doesn't have one.** i.Fest, Uttarayan and Holi only get bunting today. See [Adding a festival stage](#adding-a-festival-stage).
 - **Trim the main chunk.** The production build still warns that the main chunk is over 500 kB. Festival stages are already lazy-loaded; look for more that can be.
 
 Look for issues labelled **`good first issue`** and **`help wanted`**. If you start something, comment on the issue so two people don't do the same work.

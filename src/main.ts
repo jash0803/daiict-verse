@@ -197,7 +197,11 @@ const fullmap = new FullMap(campus, {
     canvas.focus();
   },
 });
-fullmap.setDestinations(buildDestinations(campus, systems.places));
+fullmap.setDestinations([
+  // Minigame spots first: a badge each on the map, and a "Minigames" section at the top of the list.
+  ...systems.arcade.mapSpots().map(({ icon, name, at }) => ({ name: `${icon} ${name}`, group: 'Minigames', center: at, door: at, icon })),
+  ...buildDestinations(campus, systems.places),
+]);
 function openMap() {
   systems.onMapOpen();
   fullmap.show();
@@ -340,11 +344,19 @@ if (view) {
   (scene.fog as THREE.Fog).far = 3000; // wide debug shots (e.g. the whole road network) must not fog out
 }
 let frame = 0;
+let inGame = false;
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
   settings.tick();
+  // Minigames play in a fixed scene: no NPCs, animals, event sets/crowds, labels or the player's own avatar in the shot.
+  if (systems.minigames.active !== inGame) {
+    inGame = systems.minigames.active;
+    people.mesh.visible = animals.mesh.visible = systems.events.root.visible = !inGame;
+    character.root.visible = !inGame && !view;
+    $('labels').hidden = inGame;
+  }
   for (const r of world.items.results.values()) r.update?.(dt, time);
   animals.update(dt, player, skyState, playing);
   people.update(dt, player, skyState, playing);

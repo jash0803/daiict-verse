@@ -21,6 +21,7 @@ import { item as cafeteriaShops } from './cafeteria-shops';
 import { item as groundsSports } from './grounds-sports';
 import { item as sacOat } from './sac-oat';
 import { item as womenHostel } from './women-hostel';
+import { item as sweep } from './sweep';
 
 export const MODULES: ItemModule[] = [
   mainGate,
@@ -37,6 +38,7 @@ export const MODULES: ItemModule[] = [
   groundsSports,
   sacOat,
   womenHostel,
+  sweep,
   // 1 main-gate, 2 roads-paths, 3 water, 4 admin, ... (added by agents, in order)
 ];
 

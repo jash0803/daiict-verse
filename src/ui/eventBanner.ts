@@ -27,12 +27,12 @@ const CSS = `
 @keyframes ev-pulse { 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .ev-banner small { display: none; }
 @media (max-width: 720px), (pointer: coarse) {
-  /* Phones: full width under the level card, above the quest banner. Name on top, "LIVE · OAT" below. */
-  .ev-banner { width: calc(100vw - 24px); max-width: none; transform: none; padding: 6px 10px 6px 6px; gap: 7px; animation: none; }
-  .ev-banner .ev-icon { width: 30px; height: 30px; font-size: 17px; }
-  .ev-banner strong { font-size: 12px; }
+  /* Phones: a compact pill under the level card, sized to its text. Name on top, "LIVE · OAT" below. */
+  .ev-banner { width: auto; max-width: calc(100vw - 24px); transform: none; padding: 4px 10px 4px 4px; gap: 6px; border-radius: 11px; animation: none; }
+  .ev-banner .ev-icon { width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
+  .ev-banner strong { font-size: 11px; line-height: 1.2; }
   .ev-banner strong span, .ev-banner.live strong::before, .ev-banner em { display: none; }
-  .ev-banner small { display: block; font: 700 10px 'DM Sans', sans-serif; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; }
+  .ev-banner small { display: block; font: 700 9px/1.2 'DM Sans', sans-serif; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; }
   .ev-banner.live small { color: var(--ev, #d6336c); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .ev-banner, .ev-banner.live .ev-icon { animation: none; } }

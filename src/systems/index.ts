@@ -98,7 +98,7 @@ export class Systems {
     this.board = new QuestBoard({ quests: this.quests, arcade: this.arcade, minigames: this.minigames, onTrack: (t) => { this.wpKey = ''; toast(t); }, onClose: o.onClose, busy: () => this.ui.modalOpen || this.minigames.active || !!this.races.run || this.clubs.open }); // ?board=1
     o.hud.querySelector('.sys-status')?.addEventListener('click', () => this.board.toggle()); // …or the level/₹ card
     this.ui.setFestHandler((id) => this.events.choose(id)); // Events panel picks the festival
-    this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, live: this.events.active?.id === e.id })));
+    this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, color: e.color, committee: e.committee, live: this.events.active?.id === e.id })));
 
     this.bus.on('xp', ({ amount }) => this.ui.toast(`+${amount} XP`, '✨', 'xp'));
     this.bus.on('money', ({ amount, reason }) => { if (amount > 0) this.ui.toast(`+₹${amount} · ${reason}`, '💰', 'money'); });

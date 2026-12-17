@@ -31,7 +31,8 @@ export interface EventContext {
   def: EventDef;
   place: Place;
   places: Places;
-  scene: THREE.Scene;
+  /** The events group (not the real scene): hidden as a whole while a minigame runs. */
+  scene: THREE.Object3D;
   /** Where the crowd gathers. A module can move it, for example in front of its stage. */
   spot: Vec2;
   setCrowd(at: Vec2, radius: number, share?: number): void;
@@ -110,6 +111,8 @@ export class Events {
   private crowdR = 10;
   private crowdShare = 0;
   private beacon: THREE.Mesh;
+  /** Everything events build hangs here, so a minigame can hide it all in one go (a fixed scene). */
+  readonly root = new THREE.Group();
   private chatter = '';
   private chatterT = 0;
   private wasNear = false;
@@ -127,7 +130,9 @@ export class Events {
     this.beacon.name = 'event-beacon';
     this.beacon.visible = false;
     this.beacon.renderOrder = 2;
-    o.scene.add(this.beacon);
+    this.root.name = 'events';
+    o.scene.add(this.root);
+    this.root.add(this.beacon);
     if (FORCE && FORCE !== 'none' && !EVENTS.some((e) => e.id === FORCE)) console.error(`[events] unknown ?event=${FORCE}. Known: ${EVENTS.map((e) => e.id).join(', ')}`);
   }
 
@@ -243,7 +248,7 @@ export class Events {
   private context(def: EventDef, place: Place): EventContext {
     const self = this;
     return {
-      def, place, places: this.o.places, scene: this.o.scene, career: this.o.career, bus: this.o.bus,
+      def, place, places: this.o.places, scene: this.root, career: this.o.career, bus: this.o.bus,
       get spot() { return self.spot; },
       setCrowd: (at, r, share) => { if (this.active === def) this.setCrowd(at, r, share); },
       toast: (t, icon) => this.o.toast(t, icon ?? def.icon),

@@ -48,9 +48,15 @@ export class FullMap {
       <ul class="fullmap-legend">
         <li><i class="you"></i>You</li>
         <li><i class="pin"></i>Waypoint</li>
+        <li><i class="game">🎮</i>Minigame</li>
       </ul>
-      <nav class="fullmap-goto" aria-label="Buildings: tap one to teleport there">
+      <nav class="fullmap-goto" aria-label="Buildings: pick a category, tap one to teleport there">
         <h2 class="fullmap-goto-title">Buildings</h2>
+        <div class="fullmap-cats" role="tablist" aria-label="Building categories"></div>
+        <div class="fullmap-goto-list"></div>
+      </nav>
+      <nav class="fullmap-goto fullmap-games" aria-label="Minigames: tap one to go to its spot" hidden>
+        <h2 class="fullmap-goto-title">🎮 Minigames</h2>
         <div class="fullmap-goto-list"></div>
       </nav>
       <div class="fullmap-hint">Click a building to go there · click ground for a waypoint · drag to pan · scroll to zoom · M / Esc to close</div>`;
@@ -59,17 +65,21 @@ export class FullMap {
     this.ctx = this.canvas.getContext('2d')!;
     this.root.querySelector('.fullmap-close')!.addEventListener('click', () => { this.hide(); this.opts.onClose(); });
     this.bindPointer();
-    const nav = this.root.querySelector<HTMLElement>('.fullmap-goto')!;
-    const list = nav.querySelector<HTMLElement>('.fullmap-goto-list')!;
     const pick = (e: Event) => this.destinations[Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? NaN)];
-    list.addEventListener('pointerover', (e) => { this.hot = pick(e) ?? null; });
-    list.addEventListener('pointerleave', () => { this.hot = null; });
-    list.addEventListener('focusin', (e) => { this.hot = pick(e) ?? null; });
-    list.addEventListener('click', (e) => {
-      const d = pick(e);
-      if (!d) return;
-      this.hide();
-      this.opts.onTeleport(d);
+    for (const list of this.root.querySelectorAll<HTMLElement>('.fullmap-goto-list')) {
+      list.addEventListener('pointerover', (e) => { this.hot = pick(e) ?? null; });
+      list.addEventListener('pointerleave', () => { this.hot = null; });
+      list.addEventListener('focusin', (e) => { this.hot = pick(e) ?? null; });
+      list.addEventListener('click', (e) => {
+        const d = pick(e);
+        if (!d) return;
+        this.hide();
+        this.opts.onTeleport(d);
+      });
+    }
+    this.root.querySelector('.fullmap-cats')!.addEventListener('click', (e) => {
+      const g = (e.target as HTMLElement).closest<HTMLElement>('[data-g]')?.dataset.g;
+      if (g) this.showGroup(g);
     });
     addEventListener('resize', () => { if (this.open) this.resize(); });
   }
@@ -77,12 +87,25 @@ export class FullMap {
   setDestinations(list: Destination[]) {
     this.destinations = list;
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    let html = '', group = '';
-    list.forEach((d, i) => {
-      if (d.group !== group) { html += `${group ? '</ul>' : ''}<h3>${esc(d.group)}</h3><ul>`; group = d.group; }
-      html += `<li><button type="button" data-i="${i}">${esc(d.name)}</button></li>`;
-    });
-    this.root.querySelector('.fullmap-goto-list')!.innerHTML = html + (group ? '</ul>' : '');
+    // Minigames get their own box on the right; buildings are split into category chips on the left.
+    const games = list.map((d, i) => [d, i] as const).filter(([d]) => d.icon);
+    const box = this.root.querySelector<HTMLElement>('.fullmap-games')!;
+    box.hidden = !games.length;
+    box.querySelector('.fullmap-goto-list')!.innerHTML = `<ul>${games.map(([d, i]) => `<li><button type="button" data-i="${i}">${esc(d.name)}</button></li>`).join('')}</ul>`;
+    const groups = [...new Set(list.filter((d) => !d.icon).map((d) => d.group))];
+    this.root.querySelector('.fullmap-cats')!.innerHTML = groups.map((g) => `<button type="button" role="tab" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+    this.showGroup(groups.includes(this.group) ? this.group : groups[0] ?? '');
+  }
+
+  /** Category shown in the Buildings panel (and tinted on the map). */
+  private group = '';
+  private showGroup(g: string) {
+    this.group = g;
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    for (const b of this.root.querySelectorAll<HTMLElement>('.fullmap-cats [data-g]')) b.setAttribute('aria-selected', String(b.dataset.g === g));
+    const items = this.destinations.map((d, i) => [d, i] as const).filter(([d]) => !d.icon && d.group === g);
+    this.root.querySelector('.fullmap-goto:not(.fullmap-games) .fullmap-goto-list')!.innerHTML =
+      `<ul>${items.map(([d, i]) => `<li><button type="button" data-i="${i}">${esc(d.name)}</button></li>`).join('')}</ul>`;
   }
 
   show() {
@@ -94,7 +117,7 @@ export class FullMap {
     // Fit the whole campus (so you're always on screen) in the space beside the Buildings panel.
     this.zoom = this.minZoom;
     this.cx = (b.minX + b.maxX) / 2 - this.panelInset() / 2 / this.zoom;
-    this.cz = (b.minZ + b.maxZ) / 2;
+    this.cz = (b.minZ + b.maxZ) / 2 + (this.bottomInset() - this.topInset()) / 2 / this.zoom;
     this.clampView();
   }
 
@@ -105,10 +128,25 @@ export class FullMap {
     this.hot = null;
   }
 
-  /** Canvas pixels covered by the Buildings panel on the left. */
+  /** Canvas pixels covered by the Buildings panel on the left (0 on phones, where it's a bottom sheet). */
   private panelInset() {
+    if (this.sheet()) return 0;
     const nav = this.root.querySelector('.fullmap-goto')!.getBoundingClientRect();
     return Math.max(0, nav.right - this.canvas.getBoundingClientRect().left) * this.dpr;
+  }
+
+  /** Phones: Buildings is a bottom sheet and Minigames sits along the top. */
+  private sheet() { return matchMedia('(max-width: 700px)').matches; }
+  private bottomInset() {
+    if (!this.sheet()) return 0;
+    const nav = this.root.querySelector('.fullmap-goto')!.getBoundingClientRect();
+    return Math.max(0, this.canvas.getBoundingClientRect().bottom - nav.top) * this.dpr;
+  }
+  private topInset() {
+    if (!this.sheet()) return 0;
+    const g = this.root.querySelector<HTMLElement>('.fullmap-games')!;
+    const r = (g.hidden ? this.root.querySelector('.fullmap-head')! : g).getBoundingClientRect();
+    return Math.max(0, r.bottom - this.canvas.getBoundingClientRect().top) * this.dpr;
   }
 
   private resize() {
@@ -116,7 +154,8 @@ export class FullMap {
     this.canvas.width = Math.round(this.canvas.clientWidth * this.dpr);
     this.canvas.height = Math.round(this.canvas.clientHeight * this.dpr);
     const b = this.campus.bounds, pad = 30;
-    this.minZoom = Math.min((this.canvas.width - this.panelInset()) / (b.maxX - b.minX + pad * 2), this.canvas.height / (b.maxZ - b.minZ + pad * 2));
+    const free = this.canvas.height - this.bottomInset() - this.topInset();
+    this.minZoom = Math.min((this.canvas.width - this.panelInset()) / (b.maxX - b.minX + pad * 2), free / (b.maxZ - b.minZ + pad * 2));
     this.clampView();
   }
 
@@ -125,7 +164,7 @@ export class FullMap {
     const b = this.campus.bounds;
     // Allow panning far enough that the campus's west edge can clear the Buildings panel.
     this.cx = Math.min(Math.max(this.cx, b.minX - this.panelInset() / this.zoom), b.maxX);
-    this.cz = Math.min(Math.max(this.cz, b.minZ), b.maxZ);
+    this.cz = Math.min(Math.max(this.cz, b.minZ - this.topInset() / this.zoom), b.maxZ + this.bottomInset() / this.zoom);
   }
 
   private toWorld(sx: number, sy: number): Vec2 {
@@ -227,7 +266,9 @@ export class FullMap {
     ctx.drawImage(base.canvas, 0, 0);
     ctx.restore();
 
+    this.drawGroup(sx, sy);
     this.drawNames(sx, sy);
+    this.drawGames(sx, sy);
     if (this.hot) this.drawHot(this.hot, sx, sy);
 
     if (waypoint) {
@@ -255,7 +296,7 @@ export class FullMap {
     ctx.lineJoin = 'round';
     this.tags = [];
     for (const d of this.destinations) {
-      if (d === this.hot) continue;
+      if (d === this.hot || d.icon) continue;
       const x = sx(d.center[0]), y = sy(d.center[1]);
       if (x < -60 * u || x > canvas.width + 60 * u || y < -20 * u || y > canvas.height + 20 * u) continue;
       const tw = ctx.measureText(d.name).width;
@@ -267,6 +308,48 @@ export class FullMap {
       ctx.strokeText(d.name, x, y);
       ctx.fillStyle = '#2a2118';
       ctx.fillText(d.name, x, y);
+    }
+    ctx.restore();
+  }
+
+  /** Soft tint over every building in the category picked in the Buildings panel. */
+  private drawGroup(sx: (x: number) => number, sy: (z: number) => number) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.fillStyle = 'rgba(168, 85, 58, 0.28)';
+    ctx.strokeStyle = 'rgba(168, 85, 58, 0.85)';
+    ctx.lineWidth = 1.5 * this.dpr;
+    for (const d of this.destinations) {
+      if (d.icon || d.group !== this.group || !d.ring) continue;
+      ctx.beginPath();
+      d.ring.forEach(([x, z], i) => (i ? ctx.lineTo(sx(x), sy(z)) : ctx.moveTo(sx(x), sy(z))));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Minigame spots: a gold-ringed emoji badge each. Tapping one (tags put it first) teleports you onto the spot. */
+  private drawGames(sx: (x: number) => number, sy: (z: number) => number) {
+    const { ctx } = this, u = this.dpr, r = 13 * u;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${Math.round(14 * u)}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    for (const d of this.destinations) {
+      if (!d.icon) continue;
+      const x = sx(d.center[0]), y = sy(d.center[1]);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(43, 33, 27, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = 2.5 * u;
+      ctx.strokeStyle = '#f2c14e';
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(d.icon, x, y + u);
+      this.tags.unshift({ d, box: [x - r, y - r, x + r, y + r] });
     }
     ctx.restore();
   }

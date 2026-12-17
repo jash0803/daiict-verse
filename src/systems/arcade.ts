@@ -12,6 +12,8 @@ import * as THREE from 'three';
 import type { Places } from './places';
 import type { Minigames } from '../minigames/harness';
 import type { Vec2 } from '../world/geo';
+import { volleyballCourt } from '../buildings/grounds-sports';
+import { spotWorld } from '../minigames/hoops/court';
 
 interface SpotDef {
   game: string;
@@ -46,6 +48,10 @@ const SPOTS: SpotDef[] = [
   { game: 'penalty', icon: '⚽', label: 'Penalty shootout lo', name: 'Penalty Shootout', blurb: '5 shots vs the bib-waala keeper. Swipe karo.', unit: 'goals', where: 'Ground · SAC1 goal', hostedBy: 'concours', at: (_, g) => [g[0], g[1] + 37] },
   // The north half of the Ground, clear of the pitch markings (Tarang's circle replaces it during Navratri).
   { game: 'garba', icon: '💃', label: 'Garba practice karo', name: 'Garba', blurb: 'Beat pe tap karo, combo banao.', unit: 'pts', where: 'Ground · north half', hostedBy: 'navratri', at: (_, g) => [g[0] - 18, g[1] - 26] },
+  // Behind the SAC1-end baseline of the north volleyball court (where you serve from).
+  { game: 'volleyball', icon: '🏐', label: 'Volleyball rally khelo', name: 'Volleyball Rally', blurb: '1-on-1, first to 7. Upar maaro = spike.', unit: 'points', where: 'Volleyball courts · SAC1 end', at: (p) => p.freeNear(volleyballCourt(1).toWorld(-0.8, -10.8), 3) },
+  // Basketball: centre court on the north court.
+  { game: 'basketball', icon: '🏀', label: 'Basketball khelo', name: 'Basketball', blurb: '45 seconds, kahin se bhi shoot karo. 3 lagaatar = 🔥 double.', unit: 'pts', where: 'Basketball courts · north', at: (p) => p.freeNear(spotWorld('north', 1, 12.4), 3) },
   { game: 'canteen-rush', icon: '🍛', label: 'Canteen Rush shift lo', name: 'Canteen Rush', blurb: '60 second ki shift. Orders match karo, tips kamao.', unit: '₹ tips', where: 'Cafeteria', at: (p) => p.get('cafeteria')?.door ?? null },
   { game: 'demo', icon: '🥟', label: 'Samosa Snatch khelo', name: 'Samosa Snatch', blurb: 'Garam samosa tap karo, chai mat chhuna.', unit: 'samosas', where: 'Next to the OAT', at: (p) => { const d = p.get('oat')?.door; return d ? p.freeNear([d[0] + 3, d[1] + 3], 4) : null; } },
 ];
@@ -92,6 +98,12 @@ export class Arcade {
       this.spots.push({ def, at, ring, icon });
     }
     this.o.scene.add(this.group);
+  }
+
+  /** Where each game's spot is, for the campus map (its badges and the Minigames list). */
+  mapSpots(): { game: string; icon: string; name: string; at: Vec2 }[] {
+    if (!this.built) this.build();
+    return this.spots.map((s) => ({ game: s.def.game, icon: s.def.icon, name: s.def.name, at: s.at }));
   }
 
   /** Every playable game (with or without a spot), for the Quests & games board. */

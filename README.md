@@ -43,7 +43,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 - **Saving.** Progress, wallet, quests and your character are saved in your browser.
 
 **Festivals**
-- **Pick a fest from the Journal.** Open the 🎉 Festivals tab in the Journal (`J`) and start one: Synapse, Navratri Garba, Exam week, Concours, i.Fest, Uttarayan or Holi. Your pick is saved on your device.
+- **Pick a fest from the Journal.** Open the 🎉 Festivals tab in the Journal (`J`) and start one: Synapse, Youth Run, Tarang (Navratri Garba), Holi, Uttarayan, Concours or i.Fest, grouped by committee. Your pick is saved on your device.
 - **While a fest is live**, a banner at the top ("🎉 Synapse live at OAT") sets a waypoint when tapped, the venue is marked on the minimap, part of the student crowd heads there, and you get a toast and XP the first time you turn up each day.
 - **Full stages for three of them:**
   - **Synapse** at the OAT: stage truss, speakers, a DJ booth, an LED wall, a bouncing crowd, a light show at night, and a live synthesised DJ set (no audio files). It comes with an "Attend Synapse" quest.
@@ -133,7 +133,7 @@ npm run dev        # open the URL it prints (usually http://localhost:5173)
 - Add `?stats=1` to show FPS, draw calls and triangle count.
 - Add `?view=<slug|osm id|campus>&angle=front|side|back|oblique|top` to frame the camera on one building.
 - Add `?weather=clear|rain|storm|fog` to force the weather (it skips the network).
-- Add `?event=<id>` to force a festival (`synapse`, `navratri`, `exam-week`, `concours`, `ifest`, `uttarayan`, `holi`), or `?event=none` to turn them all off. Synapse also takes `?synapse=night|day|quiet`, and Concours takes `?concours=cricket|football|final|play`.
+- Add `?event=<id>` to force a festival (`synapse`, `youth-run`, `navratri`, `concours`, `ifest`, `uttarayan`, `holi`), or `?event=none` to turn them all off. Synapse also takes `?synapse=night|day|quiet`, and Concours takes `?concours=cricket|football|final|play`.
 - Add `?quality=low|med|high|auto` to force a graphics preset for this page load, and `?settings=1` to open the settings sheet.
 - Add `?loading=hold` to keep the loading screen up for screenshots, and `?animalSeed=<n>` to reproduce an animal layout.
 - In dev mode, `window.__verse` gives you the live `player`, `cam` and `renderer` objects in the browser console.

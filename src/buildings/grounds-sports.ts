@@ -329,9 +329,16 @@ function buildBasketball(bag: GeoBag, kit: KitT, props: Props, ring: Ring, other
 }
 
 // ---------------------------------------------------------------- volleyball
+// The main rectangle (without the notch towards SAC1) carries the two courts.
+const VOLLEY_MAIN: Ring = [[-274.69, -87.82], [-275.18, -122.23], [-255.17, -122.51], [-254.74, -88.09]];
+/** Volleyball court frame for minigames: court `side` (−1 south, +1 north) local (lx along the net, lz across it,
+ *  lz < 0 = the SAC1/east half) → world [x, z]. Courts are 9 × 18 m with the net at lz = 0. */
+export function volleyballCourt(side: -1 | 1 = 1) {
+  const f = obb(VOLLEY_MAIN);
+  return { yaw: f.yaw, toWorld: (lx: number, lz: number) => toWorld(f, side * 6.5 + lx, lz) };
+}
 function buildVolleyball(bag: GeoBag, kit: KitT, props: Props, ring: Ring, colliders: Ring[]): Frame {
-  // The main rectangle (without the notch towards SAC1) carries the two courts.
-  const main: Ring = [[-274.69, -87.82], [-275.18, -122.23], [-255.17, -122.51], [-254.74, -88.09]];
+  const main = VOLLEY_MAIN;
   const f = obb(main);
   const P = new Painter(bag, f);
   bag.addColor(COL.murram, kit.flat(ring, [], 0.1));

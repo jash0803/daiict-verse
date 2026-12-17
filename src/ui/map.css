@@ -35,14 +35,15 @@
 .fullmap-legend i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; display: inline-block; }
 .fullmap-legend i.you { background: #c23b32; border-radius: 2px; transform: rotate(45deg); }
 .fullmap-legend i.pin { background: var(--brick); }
+.fullmap-legend i.game { width: auto; height: auto; border: 0; font-style: normal; font-size: 11px; line-height: 1; }
 .fullmap-hint {
   position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 8px 14px;
   background: var(--glass); border-radius: 12px; font-size: 12px; white-space: nowrap; pointer-events: none;
 }
 
-/* Go-to panel: every building, tap to teleport. */
+/* Go-to panels: buildings by category on the left, minigames on the right. Tap an entry to teleport. */
 .fullmap-goto {
-  position: absolute; left: 30px; top: 84px; bottom: 30px; width: 220px; display: flex; flex-direction: column;
+  position: absolute; left: 30px; top: 84px; width: 220px; max-height: calc(100% - 114px); display: flex; flex-direction: column;
   background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
   overflow: hidden;
 }
@@ -57,6 +58,16 @@
   padding: 7px 8px; color: var(--ink); font: 500 13px 'DM Sans', sans-serif;
 }
 .fullmap-goto li button:hover, .fullmap-goto li button:focus-visible { background: var(--brick); color: #fff; outline: none; }
+.fullmap-goto[hidden] { display: none; }
+.fullmap-goto-list ul { padding-top: 4px; }
+.fullmap-cats { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px 6px; border-bottom: 1px solid rgba(43, 33, 27, 0.12); }
+.fullmap-cats button {
+  border: 1px solid rgba(43, 33, 27, 0.2); background: rgba(255, 255, 255, 0.5); color: var(--ink); border-radius: 999px;
+  padding: 4px 9px; font: 700 11px 'DM Sans', sans-serif; cursor: pointer; white-space: nowrap;
+}
+.fullmap-cats button:hover { border-color: var(--brick); }
+.fullmap-cats button[aria-selected='true'] { background: var(--brick); border-color: var(--brick); color: #fff; }
+.fullmap-games { left: auto; right: 30px; width: 200px; }
 
 #waypoint-chip {
   position: absolute; right: 14px; bottom: 350px; padding: 8px 14px; border-radius: 12px;
@@ -68,9 +79,21 @@
 @media (max-width: 700px) {
   #fullmap { padding: 8px; }
   .fullmap-head { top: 18px; left: 18px; right: 18px; }
-  .fullmap-legend { right: 18px; bottom: 18px; font-size: 11px; }
   .fullmap-hint { display: none; }
-  .fullmap-goto { left: 18px; top: 70px; bottom: 18px; width: min(160px, 42vw); }
+  /* Phones: Buildings is a bottom sheet (chips scroll sideways, buildings in two columns), Minigames a strip on top. */
+  .fullmap-goto { left: 18px; right: 18px; top: auto; bottom: 18px; width: auto; max-height: 36%; }
+  .fullmap-goto-title { display: none; }
+  .fullmap-cats { flex-wrap: nowrap; overflow-x: auto; padding: 8px 8px 6px; gap: 5px; scrollbar-width: none; }
+  .fullmap-cats::-webkit-scrollbar { display: none; }
+  .fullmap-cats button { padding: 4px 9px; font-size: 11px; flex: none; }
+  .fullmap-goto-list ul { display: grid; grid-template-columns: 1fr 1fr; }
+  .fullmap-goto li button { padding: 6px 6px; font-size: 12px; }
+  .fullmap-games { left: 18px; right: 18px; top: 66px; bottom: auto; width: auto; max-height: none; flex-direction: row; align-items: center; }
+  .fullmap-games .fullmap-goto-title { display: block; padding: 6px 4px 6px 10px; font-size: 12px; white-space: nowrap; }
+  .fullmap-games .fullmap-goto-list { padding: 4px 6px; overflow-x: auto; }
+  .fullmap-games .fullmap-goto-list ul { display: flex; gap: 2px; padding: 0; }
+  .fullmap-games li button { white-space: nowrap; padding: 5px 7px; }
+  .fullmap-legend { top: 116px; bottom: auto; right: 18px; padding: 6px 10px; font-size: 10px; }
   .fullmap-goto-title { font-size: 14px; padding: 8px 10px 0; }
   .fullmap-goto li button { padding: 8px 6px; font-size: 13px; }
   #waypoint-chip { bottom: 274px; }
