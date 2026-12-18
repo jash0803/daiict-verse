@@ -56,8 +56,9 @@ export class Minimap {
     }
     if (changed) localStorage.setItem(DISCOVER_KEY, JSON.stringify([...this.discovered]));
     const n = this.spots.filter((s) => this.discovered.has(s.name)).length;
-    const text = `${n} / ${this.spots.length} places discovered`;
-    if (this.counter && text !== this.lastCount) this.counter.textContent = this.lastCount = text;
+    const text = `${n} / ${this.spots.length} places`;
+    // " discovered" is its own span so the compact HUD can drop it and keep the line as narrow as the minimap.
+    if (this.counter && text !== this.lastCount) this.counter.innerHTML = `${(this.lastCount = text)}<span class="mm-long"> discovered</span>`;
   }
 
   draw(px: number, pz: number, heading: number, waypoint: Vec2 | null = null) {

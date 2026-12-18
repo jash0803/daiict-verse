@@ -32,6 +32,8 @@ export interface ItemResult {
   group: THREE.Group;
   /** Footprints the player can't walk through (2D rings, metres). */
   colliders: Ring[];
+  /** Solid for NPCs and vehicles, open to the player on foot (steps they can climb). */
+  footOpen?: Ring[];
   /** Meshes the third-person camera should not pass through (usually the main walls mesh). */
   cameraBlockers: THREE.Object3D[];
   /** Extra floating labels. Claimed named buildings keep their default label automatically. */

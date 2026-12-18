@@ -63,6 +63,8 @@ export interface ClubsOptions {
 
 const FLAG = new URLSearchParams(location.search).get('club');
 const TALK_R = 3.2;
+/** A step at the club's own building only prompts this close to its rep, not all round the building (cycles park there). */
+const HOME_R = 6;
 const SHOW_R = 70;
 const VIS_R = 160;
 const PERFORMERS = 5;
@@ -280,6 +282,9 @@ export class Clubs {
       });
     }
 
+    // Each rep's spot is a place (`club-<id>`), so anything set up beside a club (i.Fest stalls) shares its 📍 pin.
+    for (const r of this.reps) o.places.addPoint(`club-${r.club.id}`, `${r.club.name} spot`, r.at, TALK_R).face = r.face;
+
     // ---- members: two club-mates beside each rep, turned towards the rep
     for (const r of this.reps) {
       const fx = Math.sin(r.face), fz = Math.cos(r.face), rx = Math.cos(r.face), rz = -Math.sin(r.face);
@@ -399,9 +404,24 @@ export class Clubs {
       if (s && s.at === near.place.id) { const a = this.stepAction(near.club); if (a) return a; }
     }
     const qc = clubOf(questPrompt);
-    if (qc) { const a = this.stepAction(qc); if (a) return a; }
+    if (qc) {
+      const st = this.state(qc), at = st && !st.done ? this.plan(qc)[st.step]?.at : null;
+      const rep = this.reps.find((r) => r.club === qc && r.place.id === at);
+      if (!rep || Math.hypot(rep.at[0] - x, rep.at[1] - z) < HOME_R) { const a = this.stepAction(qc); if (a) return a; }
+    }
     if (!busy && near) { const c = near.club; return { label: CLUB_TEXT.talk(c), act: () => this.openCard(c) }; }
     return null;
+  }
+
+  /** True for a club's own quest: its prompt comes from `update`, not the generic quest one. */
+  owns(questId: string) { return !!clubOf(questId); }
+
+  /** Every club's spot for the campus map. `door` is just in front of the rep, so a teleport lands you facing them. */
+  mapSpots() {
+    return this.reps.map((r) => ({
+      name: r.club.name, icon: r.club.icon, color: r.club.color, kind: r.club.kind, place: shortName(r.place), at: r.at,
+      door: this.o.places.freeNear([r.at[0] + Math.sin(r.face) * 2, r.at[1] + Math.cos(r.face) * 2], 2),
+    }));
   }
 
   // ------------------------------------------------------------------ quests

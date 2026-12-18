@@ -52,6 +52,10 @@ export const oatLayout = {
   angleMax: 0,
 };
 
+let surface: (x: number, z: number) => number = () => 0;
+/** Height of the OAT step, promenade or stage under (x, z); 0 anywhere else. The player stands on it. */
+export const oatHeight = (x: number, z: number) => surface(x, z);
+
 export const item: ItemModule = {
   slug: 'sac-oat',
   claims: { buildings: [SAC1, SAC2, OAT] },
@@ -76,6 +80,7 @@ export const item: ItemModule = {
     return {
       group,
       colliders: [building(SAC1).footprint, building(SAC2).footprint, ...s1.colliders, ...oat.colliders, ...s2.colliders],
+      footOpen: oat.footOpen,
       cameraBlockers: [group],
       doors: [...s1.doors, ...oat.doors, ...s2.doors],
     };
@@ -541,17 +546,54 @@ function oatBowl(bag: GeoBag, kit: KitT, props: Props, fpSac: Ring, fpOat: Ring)
   }
 
   // ------------------------------------------------------------ colliders, layout for events
-  const bowl: Ring = [];
-  for (let j = 0; j <= SEG; j++) bowl.push(xz2(F, ang(j), A0));
-  for (let j = SEG; j >= 0; j--) bowl.push(xz2(F, ang(j), RB));
+  // The player climbs the steps on foot; NPCs and vehicles still treat the bowl and stage as solid.
+  const arcBand = (r0: number, r1: number): Ring => {
+    const o: Ring = [];
+    for (let j = 0; j <= SEG; j++) o.push(xz2(F, ang(j), r0));
+    for (let j = SEG; j >= 0; j--) o.push(xz2(F, ang(j), r1));
+    return o;
+  };
   const stageRing: Ring = [sp(-W / 2 - 1.1, -0.1), sp(W / 2 + 1.1, -0.1), sp(W / 2 + 1.1, SD + 1.5), sp(-W / 2 - 1.1, SD + 1.5)];
+  const rect = (t0: number, t1: number, n0: number, n1: number): Ring => [sp(t0, n0), sp(t1, n0), sp(t1, n1), sp(t0, n1)];
+  const rail = RP - 0.3;                               // promenade railing: the berm behind it stays solid
+  const colliders: Ring[] = [arcBand(rail, RB)];
+  // cheek walls along the two radial sides, carried on down the berm ends
+  for (const th of [ta, tb]) {
+    const d = dirOf(th), o: Vec2 = [Math.cos(th) * 0.16, -Math.sin(th) * 0.16];
+    const at = (r: number, s: number): Vec2 => [F[0] + d[0] * r + o[0] * s, F[1] + d[1] * r + o[1] * s];
+    colliders.push([at(A0, 1), at(RB - 1, 1), at(RB - 1, -1), at(A0, -1)]);
+  }
+  // stage sides (pylons, wing walls, speakers) and the front edge either side of the two stairs
+  const SI = W / 2 - 2.3, SO = W / 2 - 0.5;            // inner and outer edge of each stair
+  for (const s of [-1, 1]) {
+    colliders.push(rect(s * (W / 2), s * (W / 2 + 1.1), -0.1, SD + 1.1));
+    colliders.push(rect(s * SO, s * (W / 2), SD - 0.1, SD + 0.05));
+  }
+  colliders.push(rect(-SI, SI, SD - 0.1, SD + 0.05));
+
+  surface = (x, z) => {
+    const dx = x - S[0], dz = z - S[1];
+    const t = dx * T[0] + dz * T[1], n = dx * N[0] + dz * N[1];
+    if (Math.abs(t) <= W / 2 && n >= 0 && n <= SD + 1.5) {
+      if (n <= SD) return SH + 0.04;
+      return Math.abs(t) >= SI && Math.abs(t) <= SO ? Math.ceil((SD + 1.5 - n) / 0.3) * (SH / 5) : 0;
+    }
+    const fx = x - F[0], fz = z - F[1], r = Math.hypot(fx, fz);
+    if (r < A0 - 0.6 || r > RP) return 0;
+    let th = Math.atan2(fx, fz) - th0;
+    th = th0 + Math.atan2(Math.sin(th), Math.cos(th));
+    if (th < ta || th > tb) return 0;
+    if (r < A0) return [1 / 3, 2 / 3].some((f) => Math.abs(th - ta - (tb - ta) * f) * r < 0.7) ? RISE / 2 : 0; // aisle foot step
+    return Math.min(NT, Math.floor((r - A0) / TREAD) + 1) * RISE;
+  };
 
   Object.assign(oatLayout, {
     focus: F, facing: N, stage: sp(0, SD / 2), stageHeight: SH, stageWidth: W, stageDepth: SD,
     firstTier: A0, tread: TREAD, rise: RISE, tiers: NT, angleMin: ta, angleMax: tb,
   });
   return {
-    colliders: [bowl, stageRing],
+    colliders,
+    footOpen: [arcBand(A0, rail), stageRing],
     doors: [{ name: 'OAT stage', pos: sp(0, SD + 3) }],
     signPos: sp(0, PN + 0.62),
     signY: 7.85 - 0.4,

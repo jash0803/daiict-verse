@@ -6,3 +6,6 @@ dist
 # Local-only: reference photos and internal docs
 refs/
 docs/
+
+# Local-only dev tooling (OSM fetch, screenshots, panorama cutter); not needed to play
+scripts/

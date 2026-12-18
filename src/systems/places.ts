@@ -17,6 +17,8 @@ export interface Place {
   door: Vec2;
   /** For point places (and as the extra margin around rings). */
   radius: number;
+  /** Yaw (rad) whoever stands here faces; set for club spots. */
+  face?: number;
 }
 
 const DOOR_M = 6;

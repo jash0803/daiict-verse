@@ -1,6 +1,6 @@
 import { closestOnSegment, distToPolyline, pointInRing, ringBounds, type Ring, type Vec2 } from './geo';
 
-interface Solid { ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number }
+interface Solid { ring: Ring; minX: number; maxX: number; minZ: number; maxZ: number; footOpen?: boolean }
 
 const CELL = 16;
 
@@ -14,7 +14,7 @@ export class Collision {
   private walls: { a: Vec2; b: Vec2; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   /** How far the player may roam outside the wall. */
   private outer: Ring;
-  constructor(solids: Ring[], private boundary: Ring, gateLine?: Vec2[], outsideMargin = 140) {
+  constructor(solids: Ring[], private boundary: Ring, gateLine?: Vec2[], outsideMargin = 140, footOpen: Ring[] = []) {
     for (let i = 0; i < boundary.length; i++) {
       const A = boundary[i], B = boundary[(i + 1) % boundary.length];
       const n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 2));
@@ -33,8 +33,9 @@ export class Collision {
     }
     const bb = ringBounds(boundary), m = outsideMargin;
     this.outer = [[bb.minX - m, bb.minZ - m], [bb.maxX + m, bb.minZ - m], [bb.maxX + m, bb.maxZ + m], [bb.minX - m, bb.maxZ + m]];
-    for (const ring of solids) {
-      const s = { ring, ...ringBounds(ring) };
+    const open = new Set(footOpen);
+    for (const ring of [...solids, ...footOpen]) {
+      const s = { ring, ...ringBounds(ring), footOpen: open.has(ring) };
       for (let cx = Math.floor(s.minX / CELL); cx <= Math.floor(s.maxX / CELL); cx++)
         for (let cz = Math.floor(s.minZ / CELL); cz <= Math.floor(s.maxZ / CELL); cz++) {
           const k = cx + ',' + cz;
@@ -85,10 +86,11 @@ export class Collision {
    * `outside` lets it roam beyond the campus wall (the player); otherwise it is kept inside (NPCs).
    * The wall itself is always solid, so the gate is the only way through.
    */
-  resolve(x: number, z: number, r: number, outside = false): Vec2 {
+  resolve(x: number, z: number, r: number, outside = false, onFoot = false): Vec2 {
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       for (const s of this.near(x, z, r)) {
+        if (onFoot && s.footOpen) continue;
         if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
         const insideRing = pointInRing(x, z, s.ring);
         const c = this.edgeDist2(x, z, s.ring);

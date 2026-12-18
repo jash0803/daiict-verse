@@ -36,7 +36,7 @@ Some principles guide the decisions:
 | Phase | Scope | Status |
 |---|---|---|
 | 1. Scaffold | Vite + TS + Three.js, sky, third-person character, touch joystick | Done |
-| 2. Map pipeline | `fetch-osm.mjs` → `campus.json`; extruded buildings, path ribbons, instanced trees | Done |
+| 2. Map pipeline | OSM → baked `campus.json`; extruded buildings, path ribbons, instanced trees | Done |
 | 3. Collision | Circle-vs-polygon against footprints, plus raycast camera walls | Done |
 | 4. Landmarks and NPCs | Hand-built modules in `src/buildings/` (Main Gate, roads, water, academic blocks, LTs, hostels, Cafeteria and shops, SAC/OAT, sports); students and staff on the class-bell schedule; dogs, peacocks, squirrels and pigeons in `src/npc/` | Done (a final pass on the small leftover structures is still to come) |
 | 5. Systems | First-day quest chain and side quests, ₹ wallet, XP levels (Fresher → Alumni), shops, races with local leaderboards, hostel-wing tally, achievements, full map with waypoints, photo mode, saving | Done |
@@ -44,7 +44,7 @@ Some principles guide the decisions:
 | 7. Festivals | Events engine (pick a fest from the Journal's 🎉 tab, HUD banner, map marker, NPC crowds) with stages for Synapse at the OAT, Navratri garba and Concours on the Ground | Done |
 | 8. Identity and minigames | Easter eggs, cosmetics and wardrobe, garba / cricket / penalty minigames, more festival stages | Planned |
 
-The detailed, up-to-date queue (with item sizes, owned files and status) is in **[docs/IDEAS.md](docs/IDEAS.md)**. Buildings are tracked in [docs/BUILDING_AGENTS.md](docs/BUILDING_AGENTS.md), and the game design is in [docs/DESIGN.md](docs/DESIGN.md).
+Planned work is tracked in project issues and discussed in pull requests. For building work, browse `src/buildings/`; for festival stages, browse `src/events/` and `src/content/events.ts`.
 
 ---
 
@@ -100,7 +100,7 @@ Useful while developing:
 
 - `?hour=<0-24>` in the URL overrides the IST clock, so `?hour=20` shows night and `?hour=18` shows dusk.
 - `?weather=clear|rain|storm|fog`, `?event=<id>` (or `none`), `?quality=low|med|high|auto`, `?settings=1`, `?loading=hold` and `?animalSeed=<n>` force a state so you can test or screenshot it. The README lists them all.
-- `?stats=1` shows FPS, draw calls and triangle count. `npm run shoot -- <slug|osmId|campus>` renders a building headlessly and prints its budget.
+- `?stats=1` shows FPS, draw calls and triangle count. Add `?view=<slug>&angle=front|side|back|oblique|top` to frame one building and check its budget.
 - `window.__verse` (dev only) exposes `player`, `cam` and `renderer`. For example, `__verse.player.x = 0` teleports you.
 - `src/data/campus.json` is committed, so **you don't need network access to OSM** to work on the game.
 
@@ -109,7 +109,7 @@ Useful while developing:
 ## How the code works
 
 ```
-OpenStreetMap ──(Overpass API)──▶ scripts/fetch-osm.mjs ──▶ src/data/campus.json
+OpenStreetMap ──(Overpass API)──▶ OSM bake (maintainers) ──▶ src/data/campus.json
                                                                    │
                                                                    ▼
              src/world/campus.ts  (buildCampus) ──▶ merged meshes, solids, labels
@@ -129,18 +129,12 @@ src/player/input.ts ────────────────────
 
 **Startup.** `index.html` loads `src/ui/loading.ts` first, so the loading screen is up while the big main chunk (Three.js plus `campus.json`) downloads. It then imports `main.ts`, which reports its stages with `await loading.stage(...)` so the bar shows real progress.
 
-**Coordinates.** Everything is in metres in a local frame. The origin is the campus centroid, `x` points **east**, and `z` points **south**. `y` is up. The fetch script projects lat/lon into this frame.
+**Coordinates.** Everything is in metres in a local frame. The origin is the campus centroid, `x` points **east**, and `z` points **south**. `y` is up. The OSM bake projects lat/lon into this frame.
 
-**Map pipeline (`scripts/fetch-osm.mjs`).**
-- It queries Overpass for everything inside the campus boundary (OSM way [398144592](https://www.openstreetmap.org/way/398144592)) plus roads within 15 m of it. It tries several mirrors and retries on failure.
-- It caches the raw response in `.cache/osm.json`, which is git-ignored.
-- It stitches multipolygon relations into rings, projects them to metres, and sorts features into `buildings`, `areas` (pitch, water, wood, garden, parking), `paths`, `pois`, and the Main `gate`.
-- Building height comes from `height`. Otherwise it uses `building:levels × 3.5 m`, and falls back to a default per building type.
-
-```bash
-npm run fetch-osm               # re-bake from the cache
-npm run fetch-osm -- --refresh  # download fresh data from OSM
-```
+**Map data (`src/data/campus.json`).** This file is baked from OpenStreetMap by a maintainer-only tool that is not in the repo, so you never need to run it:
+- The bake takes everything inside the campus boundary (OSM way [398144592](https://www.openstreetmap.org/way/398144592)) plus the roads within 15 m of it.
+- It stitches multipolygon relations into rings, projects them to metres, and sorts the features into `buildings`, `areas` (pitch, water, wood, garden, parking), `paths`, `pois`, and the Main `gate`.
+- A building's height comes from its `height` tag. Without one, it uses `building:levels × 3.5 m`, and failing that a default for its building type.
 
 **World building (`src/world/campus.ts`).**
 - Footprints become `ExtrudeGeometry`. Geometries that share a material are combined with `mergeGeometries`, which keeps draw calls low. **Please keep it this way.** A separate mesh per building would hurt mobile performance.
@@ -160,7 +154,7 @@ npm run fetch-osm -- --refresh  # download fresh data from OSM
 
 `main.ts` should stay small. Put new features in their own modules and call them from the loop:
 
-- `src/buildings/<slug>.ts`: a hand-built landmark. It exports an `ItemModule` (see `src/buildings/types.ts`), claims the OSM ids it replaces, and is registered in `src/buildings/index.ts`. Use the parts in `kit.ts` and the props in `props.ts`, and check it with `npm run shoot -- <slug>`. Budget: 15,000 triangles and 6 draw calls or fewer per item.
+- `src/buildings/<slug>.ts`: a hand-built landmark. It exports an `ItemModule` (see `src/buildings/types.ts`), claims the OSM ids it replaces, and is registered in `src/buildings/index.ts`. Use the parts in `kit.ts` and the props in `props.ts`, and check it in the browser with `?view=<slug>&stats=1`. Budget: 15,000 triangles and 6 draw calls or fewer per item.
 - `src/npc/`: NPC agents and their state machines
 - `src/events/<id>.ts`: a festival stage (see below)
 - `src/content/`: all NPC chatter, quest, shop, achievement, festival and loading-tip text, kept separate from logic
@@ -201,13 +195,7 @@ Only ship small, royalty-free (CC0) files in `public/audio/`, under 150 KB each,
    - Correct footprints, add missing buildings, footways, gardens, or courts.
    - Add individual trees as `natural=tree` nodes.
 5. **Write a clear changeset comment**, for example *"Add building levels to DA-IICT hostel wings (local knowledge)"*.
-6. **Re-bake and check in the game:**
-   ```bash
-   npm run fetch-osm -- --refresh
-   npm run dev
-   ```
-   New edits can take a few minutes to reach the Overpass mirrors.
-7. **Open a PR** with the updated `src/data/campus.json` and a link to your OSM changeset.
+6. **Open an issue or PR** with a link to your OSM changeset. A maintainer re-bakes `src/data/campus.json` from OSM. New edits can take a few minutes to reach the Overpass mirrors.
 
 ### OSM rules you must follow
 

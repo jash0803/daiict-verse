@@ -27,7 +27,7 @@
 .fullmap-close:hover { background: var(--brick); color: #fff; }
 .fullmap-close kbd { font: inherit; font-size: 11px; opacity: 0.6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .fullmap-legend {
-  position: absolute; right: 30px; bottom: 30px; margin: 0; padding: 10px 14px; list-style: none;
+  position: absolute; right: calc(var(--col) + 40px); bottom: 30px; margin: 0; padding: 10px 14px; list-style: none;
   background: var(--glass); border-radius: 12px; font-size: 12px; display: grid; gap: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); pointer-events: none;
 }
@@ -40,34 +40,44 @@
   position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 8px 14px;
   background: var(--glass); border-radius: 12px; font-size: 12px; white-space: nowrap; pointer-events: none;
 }
+/* The hint only fits between the panels and the legend on very wide screens. */
+@media (max-width: 1699px) {
+  .fullmap-hint { display: none; }
+}
 
-/* Go-to panels: buildings by category on the left, minigames on the right. Tap an entry to teleport. */
+/* Go-to panels: buildings down the left, minigames and clubs down the right. Tap an entry to teleport. */
+#fullmap { --col: clamp(250px, 25vw, 400px); }
+.fullmap-side {
+  position: absolute; left: 30px; right: 30px; top: 84px; bottom: 30px; pointer-events: none;
+  display: grid; grid-template-columns: var(--col) 1fr var(--col); grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+}
+.fullmap-tabs { display: none; }
 .fullmap-goto {
-  position: absolute; left: 30px; top: 84px; width: 220px; max-height: calc(100% - 114px); display: flex; flex-direction: column;
+  pointer-events: auto; display: flex; flex-direction: column; min-height: 0;
   background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
   overflow: hidden;
 }
-.fullmap-goto-title { margin: 0; padding: 10px 14px 2px; font: 600 16px Fraunces, serif; }
-.fullmap-goto-list { overflow-y: auto; padding: 0 8px 10px; overscroll-behavior: contain; }
-.fullmap-goto h3 {
-  margin: 10px 6px 4px; font: 700 10px 'DM Sans', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6;
-}
-.fullmap-goto ul { list-style: none; margin: 0; padding: 0; }
+.fullmap-buildings { grid-area: 1 / 1 / 3 / 2; }
+.fullmap-games { grid-area: 1 / 3; }
+.fullmap-clubs { grid-area: 2 / 3; }
+.fullmap-games ul { display: grid; grid-template-columns: 1fr 1fr; }
+.fullmap-goto-title { margin: 0; padding: 12px 16px 2px; font: 600 20px Fraunces, serif; }
+.fullmap-goto-list { min-height: 0; overflow-y: auto; padding: 0 8px 10px; overscroll-behavior: contain; }
+.fullmap-goto ul { list-style: none; margin: 0; padding: 4px 0 0; }
 .fullmap-goto li button {
   width: 100%; text-align: left; border: 0; background: none; cursor: pointer; border-radius: 8px;
-  padding: 7px 8px; color: var(--ink); font: 500 13px 'DM Sans', sans-serif;
+  padding: 9px 10px; color: var(--ink); font: 500 15px 'DM Sans', sans-serif;
 }
+.fullmap-goto li small { display: block; font-size: 12px; opacity: 0.6; }
 .fullmap-goto li button:hover, .fullmap-goto li button:focus-visible { background: var(--brick); color: #fff; outline: none; }
-.fullmap-goto[hidden] { display: none; }
-.fullmap-goto-list ul { padding-top: 4px; }
 .fullmap-cats { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px 6px; border-bottom: 1px solid rgba(43, 33, 27, 0.12); }
 .fullmap-cats button {
   border: 1px solid rgba(43, 33, 27, 0.2); background: rgba(255, 255, 255, 0.5); color: var(--ink); border-radius: 999px;
-  padding: 4px 9px; font: 700 11px 'DM Sans', sans-serif; cursor: pointer; white-space: nowrap;
+  padding: 6px 12px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; white-space: nowrap;
 }
 .fullmap-cats button:hover { border-color: var(--brick); }
 .fullmap-cats button[aria-selected='true'] { background: var(--brick); border-color: var(--brick); color: #fff; }
-.fullmap-games { left: auto; right: 30px; width: 200px; }
+.fullmap-legend i.club { background: #fffaf0; border: 2px solid #5f3dc4; }
 
 #waypoint-chip {
   position: absolute; right: 14px; bottom: 350px; padding: 8px 14px; border-radius: 12px;
@@ -76,25 +86,41 @@
 }
 #waypoint-chip.arrived { background: var(--leaf); color: #fff; }
 
-@media (max-width: 700px) {
+/* Phones (either way up): one panel with Buildings / Clubs / Games tabs, one list at a time, no legend or hint. */
+@media (max-width: 700px), (max-height: 500px) {
   #fullmap { padding: 8px; }
-  .fullmap-head { top: 18px; left: 18px; right: 18px; }
-  .fullmap-hint { display: none; }
-  /* Phones: Buildings is a bottom sheet (chips scroll sideways, buildings in two columns), Minigames a strip on top. */
-  .fullmap-goto { left: 18px; right: 18px; top: auto; bottom: 18px; width: auto; max-height: 36%; }
+  .fullmap-head { top: 16px; left: 16px; right: 16px; }
+  .fullmap-head strong { font-size: 15px; padding: 7px 11px; border-radius: 10px; }
+  .fullmap-close { padding: 7px 12px; border-radius: 10px; }
+  .fullmap-close kbd, .fullmap-hint, .fullmap-legend { display: none; }
+  .fullmap-side {
+    pointer-events: auto; display: flex; flex-direction: column; gap: 0; overflow: hidden;
+    background: var(--glass); backdrop-filter: blur(8px); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  }
+  .fullmap-tabs { display: flex; gap: 4px; padding: 6px; background: rgba(43, 33, 27, 0.08); }
+  .fullmap-tabs button {
+    flex: 1; border: 0; border-radius: 8px; padding: 7px 0; background: none; color: var(--ink);
+    font: 700 13px 'DM Sans', sans-serif; cursor: pointer;
+  }
+  .fullmap-tabs button[aria-selected='true'] { background: var(--brick); color: #fff; }
+  .fullmap-goto { display: none; flex: 1; align-self: stretch; background: none; box-shadow: none; backdrop-filter: none; border-radius: 0; }
+  #fullmap[data-tab='buildings'] .fullmap-buildings, #fullmap[data-tab='clubs'] .fullmap-clubs, #fullmap[data-tab='games'] .fullmap-games { display: flex; }
   .fullmap-goto-title { display: none; }
-  .fullmap-cats { flex-wrap: nowrap; overflow-x: auto; padding: 8px 8px 6px; gap: 5px; scrollbar-width: none; }
+  .fullmap-cats { flex: none; flex-wrap: nowrap; overflow-x: auto; padding: 7px 8px 6px; scrollbar-width: none; }
   .fullmap-cats::-webkit-scrollbar { display: none; }
-  .fullmap-cats button { padding: 4px 9px; font-size: 11px; flex: none; }
-  .fullmap-goto-list ul { display: grid; grid-template-columns: 1fr 1fr; }
-  .fullmap-goto li button { padding: 6px 6px; font-size: 12px; }
-  .fullmap-games { left: 18px; right: 18px; top: 66px; bottom: auto; width: auto; max-height: none; flex-direction: row; align-items: center; }
-  .fullmap-games .fullmap-goto-title { display: block; padding: 6px 4px 6px 10px; font-size: 12px; white-space: nowrap; }
-  .fullmap-games .fullmap-goto-list { padding: 4px 6px; overflow-x: auto; }
-  .fullmap-games .fullmap-goto-list ul { display: flex; gap: 2px; padding: 0; }
-  .fullmap-games li button { white-space: nowrap; padding: 5px 7px; }
-  .fullmap-legend { top: 116px; bottom: auto; right: 18px; padding: 6px 10px; font-size: 10px; }
-  .fullmap-goto-title { font-size: 14px; padding: 8px 10px 0; }
-  .fullmap-goto li button { padding: 8px 6px; font-size: 13px; }
+  .fullmap-cats button { flex: none; padding: 5px 10px; font-size: 12px; }
+  .fullmap-goto-list { flex: 1; padding: 0 6px 6px; }
+  .fullmap-goto ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+  .fullmap-goto li button { height: 100%; min-height: 36px; padding: 6px; font-size: 13px; }
+  .fullmap-goto li small { font-size: 10px; }
   #waypoint-chip { bottom: 274px; }
+}
+/* Portrait: a bottom sheet of fixed height, so the map doesn't jump when you switch tabs. */
+@media (max-width: 700px) and (min-height: 501px) {
+  .fullmap-side { left: 16px; right: 16px; top: auto; bottom: 16px; height: 36%; }
+}
+/* Landscape: a column on the left, the map beside it. */
+@media (max-height: 500px) {
+  .fullmap-side { left: 16px; right: auto; top: 58px; bottom: 16px; width: min(300px, 42%); }
+  .fullmap-goto-list ul { grid-template-columns: 1fr; }
 }

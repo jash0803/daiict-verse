@@ -3,6 +3,8 @@ import { inject } from '@vercel/analytics';
 import campusData from './data/campus.json';
 import { buildCampus, nearestLabel } from './world/campus';
 import { Collision } from './world/collision';
+import { oatHeight } from './buildings/sac-oat';
+import { BREAKER_SAFE, crossedBreaker } from './world/breakers';
 import { makeGround } from './world/ground';
 import type { Campus } from './world/types';
 import { Input } from './player/input';
@@ -41,6 +43,8 @@ inject();
 const campus = campusData as unknown as Campus;
 const groundAt = makeGround(campus);
 let groundY = 0.02;
+/** Speed breaker jolt: height off the ground, vertical speed, and the shake that follows a hard hit. */
+let hop = 0, hopV = 0, wobble = 0;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- renderer / scene ----------
@@ -67,7 +71,7 @@ const sunOffset = new THREE.Vector3(120, 200, -60);
 await loading.stage('campus');
 const world = buildCampus(campus);
 scene.add(world.group);
-const collision = new Collision(world.solids, campus.boundary, campus.gate?.points);
+const collision = new Collision(world.solids, campus.boundary, campus.gate?.points, undefined, world.footOpen);
 const stands = new StandCycles(world.items.props);
 const parkedScooters = new StandCycles(world.items.props, 'parkedBike');
 await loading.stage('people');
@@ -85,7 +89,7 @@ const blobs = new BlobShadows(groundAt);
 blobs.setStatic(world.treeShade);
 world.group.add(blobs.group); // inside world.group so Quality thins the tree blobs (by tree id) with the trees
 scene.add(footprintAO(campus, groundAt));
-const playerBlob = { x: 0, z: 0, r: 0.42 };
+const playerBlob = { x: 0, y: 0, z: 0, r: 0.42 };
 const peopleBlobs = { *[Symbol.iterator]() { for (const d of people.dots()) yield { x: d.x, z: d.z, r: 0.38 }; } };
 const animalBlobs = { [Symbol.iterator]: () => animals.shadowSpots() };
 const quality = new Quality({ renderer, sun, people, world: world.group, animals });
@@ -104,8 +108,13 @@ scene.add(skyDome.mesh);
 const _sunDir = new THREE.Vector3();
 const hourOverride = new URLSearchParams(location.search).get('hour');
 const TIME_HOURS: Record<string, number> = { morning: 8, afternoon: 13, evening: 17.5, night: 22 };
-let timeMode = 'morning';
-let timeBaseHour = TIME_HOURS.morning;
+const realHour = () => {
+  const now = new Date();
+  return (now.getUTCHours() + now.getUTCMinutes() / 60 + 5.5) % 24;
+};
+// Opening default: real time from 06:00 to 18:00 IST, the night preset otherwise. ?hour= needs real mode.
+let timeMode = hourOverride !== null || (realHour() >= 6 && realHour() < 18) ? 'real' : 'night';
+let timeBaseHour = TIME_HOURS.night;
 let timeBaseAt = Date.now();
 function setTimeMode(mode: string) {
   timeMode = mode;
@@ -120,8 +129,7 @@ function currentHour(): number {
   if (hourOverride !== null && new URLSearchParams(location.search).has('view')) return Number(hourOverride); // debug shots
   if (timeMode !== 'real') return (timeBaseHour + (Date.now() - timeBaseAt) / 3_600_000) % 24;
   if (hourOverride !== null) return Number(hourOverride);
-  const now = new Date();
-  return ((now.getUTCHours() + now.getUTCMinutes() / 60 + 5.5) % 24 + 24) % 24;
+  return realHour();
 }
 /** Latest sky state, read by the animals every frame. */
 const skyState = { daylight: 1, hour: 12 };
@@ -239,6 +247,7 @@ fullmap.setDestinations([
   // Minigame spots first: a badge each on the map, and a "Minigames" section at the top of the list.
   ...systems.arcade.mapSpots().map(({ icon, name, at }) => ({ name: `${icon} ${name}`, group: 'Minigames', center: at, door: at, icon })),
   ...buildDestinations(campus, systems.places),
+  ...systems.clubs.mapSpots().map(({ name, icon, color, kind, place, at, door }) => ({ name, group: kind, center: at, door, icon, club: { color, place } })),
 ]);
 function openMap() {
   fullmap.show();
@@ -332,12 +341,23 @@ $('entry-form').addEventListener('submit', (e) => {
   playing = true;
   canvas.focus();
 });
+// "Enter campus ↵" has to work without the name box focused. Mouse clicks on the pickers don't take focus (so Enter
+// still enters afterwards); buttons and links reached with Tab keep their own Enter.
+document.querySelectorAll('.swatch, .wing').forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
+addEventListener('keydown', (e) => {
+  if ((e.key !== 'Enter') || e.repeat || welcome.hidden || settings.open || settings.keysOpen) return;
+  const t = e.target as HTMLElement;
+  if (t !== document.body && t.tagName !== 'SELECT') return;
+  e.preventDefault();
+  $<HTMLFormElement>('entry-form').requestSubmit();
+});
 $('bike-btn').addEventListener('click', () => setVehicle('cycle'));
 $('scooter-btn').addEventListener('click', () => setVehicle('scooter'));
 /** Hop on `v`, or off it if already riding it. */
 function setVehicle(v: Vehicle) {
   const next: Vehicle = v === 'foot' || player.vehicle === v ? 'foot' : v;
   if (next === player.vehicle) return;
+  if (next !== 'foot' && oatHeight(player.x, player.z) > 0) { systems.ui.toast('No riding on the OAT steps!', '🚲'); return; }
   // A cycle taken from a stand gets parked again (back in a nearby rack slot, or right here).
   if (player.vehicle === 'cycle' && stands.riding) {
     const off = stands.drop(player.x, player.z, player.heading);
@@ -418,7 +438,7 @@ renderer.setAnimationLoop(() => {
   animals.update(dt, player, skyState, playing);
   people.update(dt, player, skyState, playing);
   quality.update(dt, playing);
-  playerBlob.x = character.root.position.x; playerBlob.z = character.root.position.z;
+  playerBlob.x = character.root.position.x; playerBlob.z = character.root.position.z; playerBlob.y = groundY;
   blobs.update(character.root.visible ? [peopleBlobs, animalBlobs, [playerBlob]] : [peopleBlobs, animalBlobs],
     camera.position.x, camera.position.z, view ? 500 : 90);
 
@@ -506,12 +526,19 @@ renderer.setAnimationLoop(() => {
     let px = player.x, pz = player.z;
     for (let i = 0; i < steps; i++) {
       const from: [number, number] = [px, pz];
-      [px, pz] = collision.resolve(px - Math.sin(player.heading) * travel / steps, pz - Math.cos(player.heading) * travel / steps, m.radius, true);
+      [px, pz] = collision.resolve(px - Math.sin(player.heading) * travel / steps, pz - Math.cos(player.heading) * travel / steps, m.radius, true, onFoot);
       [px, pz] = systems.gate.constrain(from, [px, pz], m.radius); // Main Gate stays shut until you show your ID (E)
     }
     // Hitting something scrubs speed: you keep only what actually got you forward.
     const moved = Math.hypot(px - player.x, pz - player.z);
     if (Math.abs(travel) > 0.001 && moved < Math.abs(travel) * 0.6) player.speed *= Math.max(0.2, moved / Math.abs(travel));
+    if (!onFoot && crossedBreaker(player.x, player.z, px, pz)) {
+      if (Math.abs(player.speed) > BREAKER_SAFE) {
+        player.speed *= 0.45; hopV = 3.2; wobble = 0.7;
+        systems.ui.toast('Speed breaker pe uchhle! 🫨', '🫨');
+        navigator.vibrate?.(80);
+      } else hopV = 1.2;
+    }
     player.x = px; player.z = pz;
   } else {
     // Welcome screen: slow orbit around the campus centre.
@@ -519,10 +546,13 @@ renderer.setAnimationLoop(() => {
   }
 
   // Stand on the surface underneath (paths sit 13 cm above the lawn); eased so path edges don't pop.
-  groundY += (groundAt(player.x, player.z) - groundY) * Math.min(1, dt * 14);
-  character.root.position.set(player.x, groundY, player.z);
-  character.root.rotation.y = player.heading;
-  character.animate(dt, player.speed, playing ? player.turnRate : 0);
+  groundY += (Math.max(groundAt(player.x, player.z), oatHeight(player.x, player.z)) - groundY) * Math.min(1, dt * 14);
+  hopV -= 14 * dt; hop = Math.max(0, hop + hopV * dt); if (hop === 0 && hopV < 0) hopV = 0;
+  wobble = Math.max(0, wobble - dt * 1.4);
+  const shake = performance.now() / 1000;
+  character.root.position.set(player.x, groundY + hop, player.z);
+  character.root.rotation.y = player.heading + Math.sin(shake * 30) * 0.15 * wobble;
+  character.animate(dt, player.speed, playing ? player.turnRate + Math.sin(shake * 22) * 2 * wobble : 0);
 
   if (view) {
     const c = view.box.getCenter(new THREE.Vector3()), size = view.box.getSize(new THREE.Vector3());
@@ -540,7 +570,7 @@ renderer.setAnimationLoop(() => {
   }
 
   // Third-person camera with wall avoidance.
-  const focus = playing ? camTarget.set(player.x, 1.6, player.z) : camTarget.set(-60, 0, 30);
+  const focus = playing ? camTarget.set(player.x, 1.6 + groundY + hop * 0.5, player.z) : camTarget.set(-60, 0, 30);
   const dist = playing ? cam.dist : 260;
   const pitch = playing ? cam.pitch : 0.55;
   desired.set(

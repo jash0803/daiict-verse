@@ -65,6 +65,7 @@ function buildingColor(b: Building): THREE.Color {
 export interface CampusWorld {
   group: THREE.Group;
   solids: Ring[];
+  footOpen: Ring[];
   labels: { name: string; pos: THREE.Vector3; height: number }[];
   cameraBlockers: THREE.Object3D[];
   items: BuiltItems;
@@ -273,7 +274,8 @@ export function buildCampus(campus: Campus): CampusWorld {
     if (r.labels) labels.push(...r.labels);
   }
   // Trees avoid every building footprint (claimed or not) and every module collider.
-  const keepClear = [...campus.buildings.filter((b) => b.kind !== 'roof').map((b) => b.footprint), ...solids];
+  const footOpen = [...items.results.values()].flatMap((r) => r.footOpen ?? []);
+  const keepClear = [...campus.buildings.filter((b) => b.kind !== 'roof').map((b) => b.footprint), ...solids, ...footOpen];
   const trees = buildTrees(campus, keepClear);
   group.add(trees.group);
   buildWearMap(campus, trees.shade); // scuffed path edges + bare soil under canopies (world/groundDetail.ts)
@@ -283,7 +285,7 @@ export function buildCampus(campus: Campus): CampusWorld {
   group.add(clutter.group);
   solids.push(...clutter.colliders);
 
-  return { group, solids, labels, cameraBlockers, items, trees: trees.spots, treeShade: trees.shade };
+  return { group, solids, footOpen, labels, cameraBlockers, items, trees: trees.spots, treeShade: trees.shade };
 }
 
 export function nearestLabel(labels: CampusWorld['labels'], x: number, z: number, maxDist: number) {

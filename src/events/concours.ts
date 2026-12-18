@@ -663,7 +663,7 @@ export function build(ctx: EventContext): EventStage {
   const lists = { day: fixtures(day, false), night: fixtures(day + 3, true) };
   let boardKey = '', tickT = 0, playT = 0;
   let mode: Mode | null = null;
-  const window_ = ctx.def.window ?? [7, 23];
+  const NIGHT_END = 23; // IST hour the night games wrap up; the final runs in the 90 minutes before
   const modeNow = (): Mode => {
     if (PIN === 'band') return 'inaug';
     if (PIN === 'night') return 'night';
@@ -679,14 +679,14 @@ export function build(ctx: EventContext): EventStage {
     const h = ctx.hour();
     const m = modeNow();
     const pinSport = PIN === 'cricket' || PIN === 'football' || PIN === 'volleyball' ? PIN : null;
-    const final = PIN === 'final' || (!pinSport && PIN !== 'band' && h >= window_[1] - 1.5);
+    const final = PIN === 'final' || (!pinSport && PIN !== 'band' && h >= NIGHT_END - 1.5);
     const night = m === 'night';
     const list = night ? lists.night : lists.day;
     const fx = final ? 0 : Math.floor(playT / FIXTURE_S);
     let f = list[fx % list.length];
     if (pinSport) f = [...lists.day, ...lists.night].find((x) => x.sport === pinSport)!;
     if (final) f = { sport: 'football', a: TEXT.final.a, b: TEXT.final.b };
-    const t = pinSport ? 0.72 : final ? Math.min(1, Math.max(0.02, (h - (window_[1] - 1.5)) / 1.4)) : (playT % FIXTURE_S) / FIXTURE_S;
+    const t = pinSport ? 0.72 : final ? Math.min(1, Math.max(0.02, (h - (NIGHT_END - 1.5)) / 1.4)) : (playT % FIXTURE_S) / FIXTURE_S;
     const s = score(f, fx * 31 + day, t);
     const key = `${f.sport}|${f.a}|${f.b}|${s.left}|${s.right}|${s.clock}|${final}`;
     if (key !== boardKey) {

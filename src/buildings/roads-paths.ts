@@ -17,8 +17,10 @@ import type { ItemModule } from './types';
 import type { PropKind } from './props';
 import { addGroundAO } from '../world/ao';
 import { addSurfaceDetail } from '../world/groundDetail';
+import { addBreaker } from '../world/breakers';
 
 // ------------------------------------------------------------------ heights (avoid z-fighting: ≥ 2 cm apart)
+
 const Y_ROAD = 0.12, Y_MARK = 0.145, Y_ZEBRA = 0.15, Y_KERB = 0.27, Y_PAVER = 0.14, Y_EDGE = 0.18, Y_MEDIAN = 0.22;
 
 // ------------------------------------------------------------------ colours (from the gallery photos)
@@ -367,10 +369,13 @@ export const item: ItemModule = {
       const [x, z] = at(wy, s, 0), [ax, az] = at(wy, Math.min(wy.L, s + 1), 0);
       const yaw = Math.atan2(ax - x, az - z); // local +z along the road
       const n = 8, step = wy.w / n;
+      addBreaker(x, z, yaw, wy.w);
       for (let i = 0; i < n; i++) {
         const u = -wy.w / 2 + step * (i + 0.5);
         const px = x + u * Math.cos(yaw), pz = z - u * Math.sin(yaw);
-        T.box(i % 2 ? '#26262a' : kit.PALETTE.yellow, px, pz, step, 0.7, Y_ROAD - 0.02, Y_ROAD + 0.07, yaw);
+        const col = i % 2 ? '#26262a' : kit.PALETTE.yellow;
+        T.box(col, px, pz, step, 1, Y_ROAD - 0.02, Y_ROAD + 0.06, yaw); // two steps make a rounded hump
+        T.box(col, px, pz, step, 0.55, Y_ROAD + 0.06, Y_ROAD + 0.12, yaw);
       }
     };
     const loop = roads.find((r) => r.id === LOOP);

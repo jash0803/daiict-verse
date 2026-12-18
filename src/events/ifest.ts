@@ -1,85 +1,80 @@
 /**
  * D6 · i.Fest, the tech fest. Loaded by the events engine (src/systems/events.ts) only while i.Fest is live.
  *
- * A stall walk along the footways from the CEP Block's east door up to the Lab Building:
- *  - three stalls by CEP (two on the east door path, one on the north–south walk) and three on the walk east of the
- *    Lab Building. Each is a pop-up booth: four poles, a sloped canopy in the club colour, a back banner, a counter
- *    with a skirt, a demo monitor facing the path and (where there's room) a roll-up standee.
- *  - an "i.FEST" arch over each end of the walk (CEP door path, and the walk just south of the Lab stalls),
+ * One stall per technical club (src/content/clubs.ts, `kind: 'tech'`), set up right beside that club's everyday spot:
+ *  - a pop-up booth: four poles, a sloped canopy in the club colour, a back banner, a counter with a skirt and a demo
+ *    monitor. The club's own standee and members are already there,
  *  - a floating icon over every stall that flips to ✅ once you've visited it,
  *  - a tiny line-follower robot rolling up and down the IEEE counter,
- *  - "i.Fest stall crawl" quest: visit all six stalls in any order (each stall is a point place, `ifest-<id>`).
- *    Every visit gives a toast with that stall's line. Progress is kept in localStorage (`daiict-verse:ifest`).
- *
- * Stall spots were solved offline against the OSM paths, building footprints and the seeded tree scatter in
- * src/world/campus.ts, so no canopy pokes into a tree crown and nothing sits on a path. If the tree scatter or the
- * paths change, re-check them.
+ *  - "i.Fest stall crawl" quest: visit every stall in any order. Each stall's place (`ifest-<id>`) is the club's own
+ *    spot, so both have the same 📍 pin. Progress is kept in localStorage (`daiict-verse:ifest`).
  *
  * Plus the shared Ground stage (src/events/shared/ground-stage.ts: south goal, in front of SAC1; owner's call
  * 2026-12-17) in i.Fest blue: a talk set with a podium, two chairs and a coffee table, an LED screen and a banner.
  *
  * Draw calls: 5 (solid frames + stage, fabric, text atlas, robot, stage screen). Nothing is built while i.Fest isn't live.
- * Debug: `?event=ifest` (engine flag) forces the fest; `?ifest=cep` / `?ifest=lab` (dev only) walk you to either end
- * of the stall walk; `?ifest=reset` forgets which stalls you've visited.
+ * Debug: `?event=ifest` (engine flag) forces the fest; `?ifest=reset` forgets which stalls you've visited.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { QUESTS } from '../systems/quests';
 import { load } from '../systems/save';
+import { CLUBS } from '../content/clubs';
 import type { EventContext, EventStage } from '../systems/events';
 import type { Vec2 } from '../world/geo';
 import { STAGE, groundStage, stageShell } from './shared/ground-stage';
-import { STALL_THEMES, groundStalls } from './shared/ground-stalls';
 
 // ---------------------------------------------------------------- text (Hinglish, same tone as lines.ts)
-// Club names and stall themes are UNVERIFIED guesses (see docs/IDEAS.md, "Fests and clubs").
+// The booth pitches are invented for this game.
+const PITCH: Record<string, [tag: string, line: string]> = {
+  pclub: ['DEBUG IN 60 SEC', '"Mere laptop pe toh chalta tha." Senior ne dekha: semicolon.'],
+  dsc: ['FREE STICKERS!', 'Teen stickers mile! Laptop ab 60% sticker, 40% laptop.'],
+  mstc: ['TRY THE VR DEMO', 'VR pehna, LT3 mein pahunch gaya. Wahan bhi attendance lag rahi thi.'],
+  ieee: ['LINE-FOLLOWER DEMO', 'Robot line follow kar raha hai. Meri life koi line follow nahi karti.'],
+  ai: ['ROAST MY MODEL', 'Model 99% accurate tha. Training data pe.'],
+  cins: ['CAPTURE THE FLAG', 'Apna password dikhaya. Unhone kaha "password123" mat rakho.'],
+  ehc: ['BLINK AN LED', 'LED blink hua! Do ghante, ek resistor, poori khushi.'],
+  research: ['POSTER SESSION', '"Future work" matlab jo humse nahi hua.'],
+};
 interface StallText { id: string; club: string; tag: string; icon: string; color: string; line: string }
-const STALLS_TEXT: StallText[] = [
-  { id: 'hack', club: 'Hackathon HQ', tag: '36 HRS · REGISTER NOW', icon: '⚡', color: '#e8590c', line: 'Team ka naam "404 Sleep Not Found". Registered!' },
-  { id: 'pclub', club: 'Programming Club', tag: 'DEBUG IN 60 SEC', icon: '🐞', color: '#1c7ed6', line: '"Mere laptop pe toh chalta tha." Senior ne dekha: semicolon.' },
-  { id: 'dsc', club: 'Google Developer Group', tag: 'FREE STICKERS!', icon: '🧑‍💻', color: '#2f9e44', line: 'Teen stickers mile! Laptop ab 60% sticker, 40% laptop.' },
-  { id: 'ieee', club: 'IEEE Student Branch', tag: 'LINE-FOLLOWER DEMO', icon: '🤖', color: '#0b7285', line: 'Robot line follow kar raha hai. Meri life koi line follow nahi karti.' },
-  { id: 'mstc', club: 'Microsoft Student Tech Club', tag: 'TRY THE VR DEMO', icon: '🥽', color: '#5f3dc4', line: 'VR pehna, LT3 mein pahunch gaya. Wahan bhi attendance lag rahi thi.' },
-  { id: 'quiz', club: 'Tech Quiz', tag: 'WIN A FEST TEE', icon: '❓', color: '#c2255c', line: '"Linux kisne banaya?" Maine bola Bill Gates. Tee nahi mili.' },
-];
+const STALLS_TEXT: StallText[] = CLUBS.filter((c) => c.kind === 'tech').map((c) => {
+  const [tag, line] = PITCH[c.id] ?? ['SAY HELLO', `${c.name} ka stall done!`];
+  return { id: c.id, club: c.name, tag, icon: c.icon, color: c.color, line };
+});
 const TEXT = {
-  arch: 'i.FEST',
-  archSub: 'DA-IICT TECH FEST',
   quest: {
     title: 'i.Fest stall crawl',
-    blurb: 'Six stalls between CEP and the Lab Building. Goodies khatam hone se pehle pahunch!',
+    blurb: 'Har tech club ke spot pe ek stall. Goodies khatam hone se pehle pahunch!',
     steps: STALLS_TEXT.map((_, i) => `Visit the i.Fest stalls (${i}/${STALLS_TEXT.length})`),
   },
   done: 'Saare stalls done! Bag bhar gaya stickers se.',
-  /** Where the stalls you haven't visited are, appended to the quest step and toasted when one end is finished. */
-  where: { cep: 'by the CEP Block', lab: 'up north by the Lab Building', both: 'at CEP and the Lab Building' },
-  nextEnd: (n: number, where: string) => `${n} more stall${n > 1 ? 's' : ''} ${where}. Follow the marker!`,
   again: 'Already visited. Goodies wapas nahi milenge 😅',
 };
 
-// ---------------------------------------------------------------- layout (world metres, solved offline)
-/** Stall centre, the direction it faces (towards its footway), and which side the standee goes (+1 right, -1 left, 0 none). */
-interface StallSpot { at: Vec2; face: Vec2; standee: 1 | -1 | 0; robot?: boolean; screen: number }
-const SPOTS: StallSpot[] = [
-  { at: [-80.7, 25.02], face: [0, -1], standee: 1, screen: 3 },              // CEP east door path, north side
-  { at: [-73.7, 24.99], face: [0, -1], standee: 1, screen: 0 },
-  { at: [-62.35, 37.9], face: [1, 0], standee: -1, screen: 1 },               // N–S walk, west side
-  { at: [-60.98, 186.02], face: [0.999, -0.052], standee: 1, robot: true, screen: 2 }, // Lab Building, west side
-  { at: [-54.26, 179.05], face: [-0.975, -0.221], standee: -1, screen: 3 },   // east side
-  { at: [-57.3, 167.93], face: [0.967, 0.256], standee: 0, screen: 0 },      // west side
-];
-/** Arch centre on the footway and the footway's direction there. */
-const ARCHES: { at: Vec2; dir: Vec2 }[] = [
-  { at: [-63.21, 21.85], dir: [-1, 0.004] },
-  { at: [-51.48, 158.09], dir: [0.256, -0.967] },
-];
-const CROWD: Vec2 = [-77, 21.9];
+// ---------------------------------------------------------------- layout
 const SW = 3.2, SD = 2.4;   // stall width (along the path) and depth
-const VISIT_R = 3;          // arrival radius round the stall's front
-const ARCH_HALF = 2.1;
+const VISIT_R = 3;          // arrival radius round the club spot
+/** Candidate stall centres in the club rep's frame, best first: [sideways (+ = their standee side), forward]. */
+const BESIDE: [number, number][] = [[3.7, -0.5], [-4.3, -0.5], [0, -2.4], [3.7, -2.6], [-4.3, -2.6], [5.4, -0.5], [-6, -0.5]];
 const KEY = 'daiict-verse:ifest';
-/** Which end of the stall walk each stall sits at (first three by CEP, last three by the Lab Building). */
-const END = (i: number): 'cep' | 'lab' => (i < 3 ? 'cep' : 'lab');
+
+/** A spot for a stall next to the club spot `at`: the candidate with the most clear ground, away from other clubs. */
+function beside(places: EventContext['places'], at: Vec2, face: number, taken: Vec2[]): Vec2 {
+  const fx = Math.sin(face), fz = Math.cos(face), rx = Math.cos(face), rz = -Math.sin(face);
+  let best: Vec2 = at, bs = -Infinity;
+  for (const [side, fwd] of BESIDE) {
+    const c: Vec2 = [at[0] + rx * side + fx * fwd, at[1] + rz * side + fz * fwd];
+    let score = 0;
+    for (const u of [-SW / 2, 0, SW / 2]) for (const v of [-SD / 2, 0, SD / 2]) {
+      const p: Vec2 = [c[0] + rx * u + fx * v, c[1] + rz * u + fz * v];
+      if (places.freeNear(p) === p) score++; // freeNear hands back the same point when it's clear
+    }
+    if (taken.some((t) => Math.hypot(t[0] - c[0], t[1] - c[1]) < 3.4)) score -= 9;
+    if (score > bs) { bs = score; best = c; }
+    if (score === 9) break;
+  }
+  return best;
+}
 
 const params = new URLSearchParams(location.search);
 const FLAG = params.get('ifest');
@@ -110,17 +105,14 @@ function quad(w: number, h: number, uv: [number, number, number, number], x: num
 }
 
 // ---------------------------------------------------------------- text atlas (1024 × 1024)
-// Rows: arch (0–256), stall banners 2 × 3 of 512 × 192 (256–832), standees 6 × 80 × 192 (832–1024, x 0–480),
-// demo screens 4 × 128 × 77 (x 480–992, y 832–909), stall icons 6 × 88 × 88 (x 484–1024, y 922–1010).
+// Rows: stall banners 2 × 4 of 512 × 192 (0–768), demo screens 4 × 128 × 77 (y 768), stall icons 8 × 88 × 88 (y 900).
 const ATLAS = 1024;
 const cell = (x: number, y: number, w: number, h: number): [number, number, number, number] =>
   [x / ATLAS, 1 - (y + h) / ATLAS, (x + w) / ATLAS, 1 - y / ATLAS];
 const R = {
-  arch: [0, 0, 1024, 256],
-  banner: (i: number) => [(i % 2) * 512, 256 + Math.floor(i / 2) * 192, 512, 192],
-  standee: (i: number) => [i * 80, 832, 80, 192],
-  screen: (i: number) => [480 + i * 128, 832, 128, 77],
-  icon: (i: number) => [484 + i * 90, 922, 88, 88],
+  banner: (i: number) => [(i % 2) * 512, Math.floor(i / 2) * 192, 512, 192],
+  screen: (i: number) => [i * 128, 768, 128, 77],
+  icon: (i: number) => [i * 90, 900, 88, 88],
 } as const;
 const UV = (r: readonly number[]) => cell(r[0], r[1], r[2], r[3]);
 const SANS = '"DM Sans", system-ui, sans-serif';
@@ -128,16 +120,6 @@ const EMOJI = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
 
 function drawStatic(g: CanvasRenderingContext2D) {
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  // arch: dark "terminal" panel with a blue glow
-  const grad = g.createLinearGradient(0, 0, ATLAS, 0);
-  grad.addColorStop(0, '#0b1d3a'); grad.addColorStop(0.5, '#123a6e'); grad.addColorStop(1, '#0b1d3a');
-  g.fillStyle = grad; g.fillRect(0, 0, ATLAS, 256);
-  g.fillStyle = '#4dabf7'; g.fillRect(0, 0, ATLAS, 10); g.fillRect(0, 246, ATLAS, 10);
-  g.font = `600 34px ui-monospace, Menlo, monospace`; g.fillStyle = '#4dabf788';
-  g.fillText('</>', 90, 128); g.fillText('{ }', 934, 128);
-  g.fillStyle = '#fff'; g.font = `900 132px ${SANS}`; g.fillText(TEXT.arch, 512, 108);
-  g.fillStyle = '#74c0fc'; g.font = `700 44px ${SANS}`; g.fillText(TEXT.archSub, 512, 206);
-
   STALLS_TEXT.forEach((s, i) => {
     // back banner
     const [bx, by, bw, bh] = R.banner(i);
@@ -147,15 +129,6 @@ function drawStatic(g: CanvasRenderingContext2D) {
     g.textAlign = 'left'; g.fillStyle = '#fff';
     g.font = `800 ${s.club.length > 18 ? 34 : 42}px ${SANS}`; g.fillText(s.club, bx + 130, by + 72, bw - 150);
     g.textAlign = 'center'; g.font = `800 30px ${SANS}`; g.fillText(s.tag, bx + bw / 2, by + bh - 25, bw - 30);
-    // standee: tall strip with the icon, the fest name and the club's short name
-    const [sx, sy, sw, sh] = R.standee(i);
-    g.fillStyle = '#f8f9fa'; g.fillRect(sx, sy, sw, sh);
-    g.fillStyle = s.color; g.fillRect(sx, sy, sw, 40); g.fillRect(sx, sy + sh - 22, sw, 22);
-    g.fillStyle = '#fff'; g.font = `800 20px ${SANS}`; g.fillText('i.FEST', sx + sw / 2, sy + 21, sw - 6);
-    g.font = `52px ${EMOJI}`; g.fillText(s.icon, sx + sw / 2, sy + 90);
-    g.fillStyle = s.color; g.font = `800 15px ${SANS}`;
-    const words = s.club.split(' ');
-    words.slice(0, 3).forEach((w, k) => g.fillText(w.toUpperCase(), sx + sw / 2, sy + 132 + k * 17, sw - 6));
   });
 
   // demo screens: code, stickers, robot track, VR
@@ -218,9 +191,16 @@ export function build(ctx: EventContext): EventStage {
   const front: Vec2[] = [];
   let robotBase = new THREE.Vector3(), robotDir = new THREE.Vector3();
 
-  SPOTS.forEach((sp, i) => {
-    const s = STALLS_TEXT[i];
-    const yaw = Math.atan2(sp.face[0], sp.face[1]); // local +z → face, local +x → (fz, -fx)
+  const clubSpots = STALLS_TEXT.map((s) => ctx.places.get(`club-${s.id}`)!);
+  const centres: Vec2[] = [];
+  STALLS_TEXT.forEach((s, i) => {
+    const spot = clubSpots[i], yaw = spot.face ?? 0; // face the way the club rep does: local +z → forward
+    const others = [...centres, ...clubSpots.filter((p) => p !== spot).map((p) => p.center)];
+    const at = beside(ctx.places, spot.center, yaw, others);
+    centres.push(at);
+    front.push(spot.center);
+    const face: Vec2 = [Math.sin(yaw), Math.cos(yaw)];
+    const sp = { at, face, screen: i % 4, robot: s.id === 'ieee' };
     const put = (g: THREE.BufferGeometry) => g.rotateY(yaw).translate(sp.at[0], 0, sp.at[1]);
     const hw = SW / 2, hd = SD / 2;
     // frame: four poles, taller at the front so the canopy slopes back
@@ -243,16 +223,9 @@ export function build(ctx: EventContext): EventStage {
       solid.push(put(paint(box(0.34, 0.02, 0.24, lx, 0.96, 0.6), '#8d939b')));
       solid.push(put(paint(new THREE.BoxGeometry(0.34, 0.23, 0.015).rotateX(0.25).translate(lx, 1.08, 0.75), '#8d939b')));
     }
-    // roll-up standee beside the stall
-    if (sp.standee) {
-      const sx = sp.standee * (hw + 0.45);
-      solid.push(put(paint(box(0.7, 0.08, 0.25, sx, 0.04, hd - 0.2), COL.dark)), put(paint(box(0.68, 1.75, 0.03, sx, 0.95, hd - 0.22), '#f8f9fa')));
-      text.push(put(quad(0.66, 1.58, UV(R.standee(i)), sx, 0.95, hd - 0.2)));
-    }
     // floating icon over the canopy: two crossed quads so it reads from any side
     text.push(put(quad(0.9, 0.9, UV(R.icon(i)), 0, 3.25, 0)), put(quad(0.9, 0.9, UV(R.icon(i)), 0, 3.25, 0, Math.PI)));
     text.push(put(quad(0.9, 0.9, UV(R.icon(i)), 0, 3.25, 0, Math.PI / 2)), put(quad(0.9, 0.9, UV(R.icon(i)), 0, 3.25, 0, -Math.PI / 2)));
-    front.push([sp.at[0] + sp.face[0] * (hd + 1.2), sp.at[1] + sp.face[1] * (hd + 1.2)]);
     if (sp.robot) {
       const rx = Math.cos(yaw), rz = -Math.sin(yaw); // local +x in world
       robotBase = new THREE.Vector3(sp.at[0] + sp.face[0] * 0.55 + rx * 0.55, 0.99, sp.at[1] + sp.face[1] * 0.55 + rz * 0.55);
@@ -260,21 +233,9 @@ export function build(ctx: EventContext): EventStage {
     }
   });
 
-  // arches over the footway, readable from both ends
-  for (const a of ARCHES) {
-    const [dx, dz] = a.dir, nx = -dz, nz = dx;
-    const yaw = Math.atan2(dx, dz);
-    for (const s of [-1, 1]) solid.push(paint(pole(0.1, 4.7, a.at[0] + nx * s * ARCH_HALF, a.at[1] + nz * s * ARCH_HALF), COL.truss));
-    solid.push(paint(new THREE.BoxGeometry(ARCH_HALF * 2 + 0.3, 0.14, 0.14).rotateY(yaw + Math.PI / 2).translate(a.at[0], 4.65, a.at[1]), COL.truss));
-    text.push(quad(4.0, 1.0, UV(R.arch), a.at[0] + dx * 0.03, 4.05, a.at[1] + dz * 0.03, yaw));
-    text.push(quad(4.0, 1.0, UV(R.arch), a.at[0] - dx * 0.03, 4.05, a.at[1] - dz * 0.03, yaw + Math.PI));
-  }
-
   // ---- the shared Ground stage, i.Fest decoration (a talk set)
   const groundRing = ctx.places.get('ground')?.ring;
   const pose = groundRing ? groundStage(groundRing) : null;
-  // Tech demo stalls next to the talk stage: the shared Ground stalls on the west touchline, i.Fest theme (+3 draw calls).
-  const stalls = groundRing ? groundStalls(ctx.scene, groundRing, STALL_THEMES.ifest) : null;
   if (pose) {
     const H = STAGE.deck, D = STAGE.depth;
     const toW = (g: THREE.BufferGeometry) => g.rotateY(pose.yaw).translate(pose.x, 0, pose.z);
@@ -328,7 +289,7 @@ export function build(ctx: EventContext): EventStage {
   }
   ctx.scene.add(group);
 
-  ctx.setCrowd(CROWD, 5, ctx.def.crowd.share);
+  ctx.setCrowd(clubSpots[0].center, ctx.def.crowd.radius, ctx.def.crowd.share);
 
   // ---- stalls as places + the quest
   const ids = STALLS_TEXT.map((s) => `ifest-${s.id}`);
@@ -340,17 +301,6 @@ export function build(ctx: EventContext): EventStage {
   writeVisited(visited);
   STALLS_TEXT.forEach((s, i) => drawIcon(g2, i, visited.has(s.id)));
   tex.needsUpdate = true;
-
-  // Step text names where the remaining stalls are (the Lab end is ~150 m from CEP and easy to miss).
-  const left = (end?: 'cep' | 'lab') => STALLS_TEXT.filter((s, i) => !visited.has(s.id) && (!end || END(i) === end)).length;
-  const whereLeft = () => {
-    const c = left('cep'), l = left('lab');
-    return c && l ? TEXT.where.both : l ? TEXT.where.lab : TEXT.where.cep;
-  };
-  const refreshSteps = () => {
-    TEXT.quest.steps.forEach((_, k) => { TEXT.quest.steps[k] = `Visit the i.Fest stalls (${k}/${STALLS_TEXT.length}) · ${whereLeft()}`; });
-  };
-  refreshSteps();
 
   const remaining = () => {
     const r = ids.filter((_, i) => !visited.has(STALLS_TEXT[i].id));
@@ -382,10 +332,7 @@ export function build(ctx: EventContext): EventStage {
     writeVisited(visited);
     drawIcon(g2, best, true);
     tex.needsUpdate = true;
-    refreshSteps();
     ctx.toast(s.line, s.icon);
-    const end = END(best), other = end === 'cep' ? 'lab' : 'cep';
-    if (!left(end) && left(other)) ctx.toast(TEXT.nextEnd(left(other), TEXT.where[other]), '📍');
   };
   onQuest = (id, done) => {
     if (id !== QUEST_ID) return;
@@ -398,15 +345,8 @@ export function build(ctx: EventContext): EventStage {
     ctx.bus.on('questDone', ({ id }) => onQuest?.(id, true));
   }
 
-  if ((FLAG === 'cep' || FLAG === 'lab') && import.meta.env.DEV) {
-    const v = (window as unknown as { __verse?: { player?: { x: number; z: number; heading: number } } }).__verse;
-    const [x, z, heading] = FLAG === 'cep' ? [-60.2, 19, -Math.PI / 2 - 0.35] : [-51.2, 153, 0.15];
-    if (v?.player) Object.assign(v.player, { x, z, heading });
-  }
-
   return {
     update(_dt, time, player) {
-      stalls?.update(ctx.night());
       for (; pending > 0; pending--) markNearest(player.x, player.z);
       if (finished) { finished = false; ctx.toast(TEXT.done, '💻'); }
       if (robot.visible) {
@@ -414,7 +354,7 @@ export function build(ctx: EventContext): EventStage {
         robot.position.copy(robotBase).addScaledVector(robotDir, t);
         robot.rotation.y = Math.atan2(robotDir.x, robotDir.z) - Math.PI / 2 + (Math.cos(time * 0.9) < 0 ? Math.PI : 0);
       }
-      // cheap: only the six front spots, and only a toast on entering one you've already done
+      // cheap: only the front spots, and only a toast on entering one you've already done
       let now = -1;
       for (let i = 0; i < front.length; i++) if (Math.abs(front[i][0] - player.x) < VISIT_R && Math.abs(front[i][1] - player.z) < VISIT_R) { now = i; break; }
       if (now !== inside) {
@@ -424,7 +364,6 @@ export function build(ctx: EventContext): EventStage {
     },
     dispose() {
       ctx.scene.remove(group);
-      stalls?.dispose();
       for (const m of [solidMesh, fabricMesh, textMesh, robot]) m.geometry.dispose();
       for (const m of [solidMat, fabricMat, textMat, robotMat]) m.dispose();
       tex.dispose();

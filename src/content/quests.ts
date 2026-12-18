@@ -152,8 +152,8 @@ export const ACHIEVEMENT_TEXT: Record<string, { name: string; desc: string; icon
 
 export const TOASTS = {
   levelUp: (name: string) => `Level up! You're a ${name} now.`,
-  pocketMoney: (r: number) => `Pocket money from home: +₹${r}`,
+  pocketMoney: 'Pocket money from home',
   broke: 'Not enough ₹.',
-  questDone: (title: string) => `Quest complete: ${title}`,
+  questDone: (title: string) => `${title} complete`,
   achievement: (name: string) => `Achievement: ${name}`,
 };

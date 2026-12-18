@@ -1,14 +1,12 @@
 {
   "name": "daiict-verse",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "fetch-osm": "node scripts/fetch-osm.mjs",
-    "shoot": "node scripts/shoot.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

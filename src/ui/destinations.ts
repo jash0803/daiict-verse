@@ -13,6 +13,8 @@ export interface Destination {
   door: Vec2;
   /** Minigame spots: drawn as an emoji badge on the map instead of a name. */
   icon?: string;
+  /** Club spots (with `icon`): marker colour and the building the rep stands at. `group` is the club category. */
+  club?: { color: string; place: string };
 }
 
 const GROUPS: [string, RegExp][] = [

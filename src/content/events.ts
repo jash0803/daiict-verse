@@ -1,13 +1,8 @@
 /**
  * Campus events (fests and festivals), grouped by the committee that runs them. The engine in `src/systems/events.ts` reads this list.
- * Dates are IST. A range is either recurring every year ('MM-DD') or for one year only ('YYYY-MM-DD').
- * Festivals that follow the lunar calendar (Navratri, Holi) need a one-year range each year.
- *
- * Every date and window here is UNVERIFIED (see docs/IDEAS.md, "Fests and clubs"). The owner, or F2's
- * calendar, should fix them. Force any event for screenshots with `?event=<id>`.
+ * There are no dates or hours: the player starts and stops each one from the Events panel, at any time.
+ * Force any event for screenshots with `?event=<id>`.
  */
-
-export interface DateRange { from: string; to: string }
 
 export interface EventDef {
   id: string;
@@ -15,9 +10,6 @@ export interface EventDef {
   icon: string;
   /** Short blurb for the banner's second line and for notice boards (F2). */
   blurb: string;
-  dates: DateRange[];
-  /** Daily IST hours [from, to). `to` may be past 24 (for example [19, 25] runs until 1 AM). Omit for all day. */
-  window?: [number, number];
   /** A `Places` id (src/systems/places.ts): 'oat', 'ground', 'rc', 'cep', 'sac1', … */
   place: string;
   /** Overrides the place's name in "live at …". */
@@ -48,8 +40,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'synapse', name: 'Synapse', icon: '🎉', color: '#d6336c', committee: 'synapse',
     blurb: 'The cultural fest. DJ set at the OAT, pronite on the Ground: CO2, confetti, #DAkaTyohaar.',
-    dates: [{ from: '02-20', to: '02-23' }],
-    window: [17, 24], place: 'oat', placeName: 'OAT & Ground', crowd: { share: 0.6, radius: 14 },
+    place: 'oat', placeName: 'OAT & Ground', crowd: { share: 0.6, radius: 14 },
     lines: [
       'Synapse aa gaya, ab padhai band!',
       'DJ night ke liye pass liya?',
@@ -66,8 +57,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'navratri', name: 'Tarang', icon: '🪔', color: '#e8590c', committee: 'cultural',
     blurb: 'Garba on the Ground every night. Chaniya choli and kediyu compulsory (almost).',
-    dates: [{ from: '2027-10-01', to: '2027-10-09' }],
-    window: [20, 25], place: 'ground', crowd: { share: 0.7, radius: 22 },
+    place: 'ground', crowd: { share: 0.7, radius: 22 },
     lines: [
       'Ghoomar nahi, garba! Teen taali, chalo.',
       'Dandiya laaya? Nahi toh haath se hi.',
@@ -80,9 +70,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'concours', name: 'Concours', icon: '🏆', color: '#1b2a4a', committee: 'sports',
     blurb: 'The inter-university sports fest. Matches on the Ground and the courts all day, night games under the floodlights.',
-    // Concours 2019: 7–10 Nov; 2025: 6–9 Nov (daiict.ac.in/news/6942). Exact days change every year.
-    dates: [{ from: '11-06', to: '11-09' }],
-    window: [7, 23], place: 'ground', crowd: { share: 0.5, radius: 24 },
+    place: 'ground', crowd: { share: 0.5, radius: 24 },
     lines: [
       'Final mein DAU vs Ahmedabad Uni. Popcorn ready.',
       'Umpire biased hai, likh ke le lo.',
@@ -96,9 +84,8 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'ifest', name: 'i.Fest', icon: '💻', color: '#1c7ed6', committee: 'ieee',
-    blurb: 'The tech fest. Six stalls: three by CEP, three by the Lab Building. Hackathons and free stickers.',
-    dates: [{ from: '10-15', to: '10-17' }],
-    window: [9, 21], place: 'cep', placeName: 'CEP & Lab Building', crowd: { share: 0.45, radius: 12 },
+    blurb: 'The tech fest. Every technical club puts up a stall at its spot. Demos and free stickers.',
+    place: 'cep', placeName: 'the tech club spots', crowd: { share: 0.45, radius: 12 },
     lines: [
       'Hackathon mein 36 ghante, 0 ghante neend.',
       'Free stickers! Laptop pe jagah bachi hai?',
@@ -110,8 +97,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'uttarayan', name: 'Uttarayan', icon: '🪁', color: '#f08c00', committee: 'cultural',
     blurb: 'Kites over every hostel terrace, a patang bazaar on the Ground, tukkal after dark. Kai po che!',
-    dates: [{ from: '01-14', to: '01-15' }],
-    window: [7, 22], place: 'ground', crowd: { share: 0.4, radius: 20 },
+    place: 'ground', crowd: { share: 0.4, radius: 20 },
     lines: [
       'Kai po che!',
       'Manjo dhyaan thi, haath kapaai jashe.',
@@ -124,8 +110,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'holi', name: 'Holi', icon: '🎨', color: '#ae3ec9', committee: 'cultural',
     blurb: 'Dhuleti on the Ground: DJ, dhol, gulaal clouds and thandai. Wear the shirt you hate.',
-    dates: [{ from: '2027-03-22', to: '2027-03-22' }],
-    window: [8, 14], place: 'ground', crowd: { share: 0.6, radius: 20 },
+    place: 'ground', crowd: { share: 0.6, radius: 20 },
     lines: [
       'Bura na mano, Holi hai!',
       'Gulaal laga ke hi jaana, warna entry nahi.',
@@ -141,8 +126,7 @@ export const EVENTS: EventDef[] = [
   {
     id: 'youth-run', name: 'Youth Run', icon: '🏃', color: '#1c8fd6', committee: 'synapse',
     blurb: "Synapse's 7 km run. Flag-off on the road outside the Main Gate, U-turn, back through the arch.",
-    dates: [{ from: '09-29', to: '09-29' }],
-    window: [6, 10], place: 'gate', placeName: 'the Main Gate', crowd: { share: 0.35, radius: 7 },
+    place: 'gate', placeName: 'the Main Gate', crowd: { share: 0.35, radius: 7 },
     lines: [
       'Saat kilometre? Main toh Kaka ke yahan tak hi jaata hoon.',
       'Bib pin kar le, warna timing nahi milegi.',
@@ -158,8 +142,6 @@ export const EVENTS: EventDef[] = [
 export const EVENT_TEXT = {
   live: (where: string) => ` live at ${where}`,
   liveShort: (where: string) => `LIVE · ${where}`,
-  soon: (where: string, at: string) => ` at ${where} from ${at}`,
-  soonShort: (at: string) => `Today, ${at}`,
   arrive: (e: EventDef) => `${e.name}! Vibe check passed.`,
   waypoint: (e: EventDef, where: string) => `Waypoint set: ${e.name} at ${where}`,
 };

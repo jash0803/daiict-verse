@@ -13,6 +13,7 @@
  * one on each boulevard lane) must be crossed under 25 km/h, or you bounce and lose speed and +1 s.
  * Riding over the kerb caps your speed. Debug: `?game=campus-round` (+ `&cr-at=<metres>` to start mid-lap).
  */
+import { BREAKER_SAFE } from '../world/breakers';
 import * as THREE from 'three';
 import campusData from '../data/campus.json';
 import type { Campus } from '../world/types';
@@ -43,7 +44,6 @@ type Kind = 'cow' | 'cones' | 'dog' | 'peacock' | 'cyclist';
 
 const VMAX = 15, ACCEL = 5, BRAKE = 14, KERB_VMAX = 6.5;
 const STEER = 5.5, DRIFT = 1; // drift: share of the corner's v²·k that pushes you outward
-const BREAKER_SAFE = 7; // m/s ≈ 25 km/h
 const HIT_PENALTY = 2, BUMP_PENALTY = 1;
 const Y = 0.12; // asphalt top (roads-paths Y_ROAD)
 const COUNT_S = 3;

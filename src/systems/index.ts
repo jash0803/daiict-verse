@@ -15,6 +15,7 @@ import { Quests, QUESTS, inWindow } from './quests';
 import { Achievements } from './achievements';
 import { Markers, makeStall } from './markers';
 import { Events } from './events';
+import { EVENTS } from '../content/events';
 import { Minigames } from '../minigames/harness';
 import { Arcade } from './arcade';
 import { QuestBoard } from '../ui/questBoard';
@@ -82,7 +83,7 @@ export class Systems {
     o.scene.add(this.markers.group);
 
     this.ui = new SystemsHud(o.hud, o.onClose);
-    const toast = (t: string) => this.ui.toast(t);
+    const toast = (t: string, icon?: string) => this.ui.toast(t, icon);
     this.career = new Career(this.data, this.bus);
     this.quests = new Quests(this.data, this.bus, this.career, this.places, toast);
     this.achievements = new Achievements(this.data, this.bus, this.career, (t, icon) => this.ui.toast(t, icon, 'gold'));
@@ -97,10 +98,10 @@ export class Systems {
     this.ui.setFestHandler((id) => this.events.choose(id)); // Events panel picks the festival
     this.ui.setClubsHandler(() => this.toggleClubs()); // Clubs button (or K): every club and its quest
     this.ui.setModalOpenHandler(() => { this.clubs.close(); this.board.close(); }); // one panel at a time
-    this.ui.setEventsSource(() => this.events.all().map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, color: e.color, committee: e.committee, live: this.events.active?.id === e.id })));
+    this.ui.setEventsSource(() => EVENTS.map((e) => ({ id: e.id, name: e.name, icon: e.icon, blurb: e.blurb, color: e.color, committee: e.committee, live: this.events.active?.id === e.id })));
 
-    this.bus.on('xp', ({ amount }) => this.ui.toast(`+${amount} XP`, '✨', 'xp'));
-    this.bus.on('money', ({ amount, reason }) => { if (amount > 0) this.ui.toast(`+₹${amount} · ${reason}`, '💰', 'money'); });
+    this.bus.on('xp', ({ amount }) => this.ui.reward(amount, 0, ''));
+    this.bus.on('money', ({ amount, reason }) => { if (amount > 0) this.ui.reward(0, amount, reason); });
     this.bus.on('levelUp', ({ level }) => this.ui.toast(TOASTS.levelUp(LEVELS[level].name), '🎓', 'gold'));
     this.bus.on('questStep', () => { this.wpKey = ''; });
     this.bus.on('questDone', () => { this.wpKey = ''; });
@@ -116,7 +117,7 @@ export class Systems {
   /** Call when the player enters campus from the welcome screen. */
   begin() {
     const paid = this.career.pocketMoney();
-    if (paid) this.ui.toast(TOASTS.pocketMoney(paid), '🏠', 'money');
+    if (paid) this.ui.toast(TOASTS.pocketMoney, '🏠', 'money');
     this.last = null;
     this.wpKey = '';
     this.achievements.check();
@@ -177,7 +178,7 @@ export class Systems {
     let label: string | null = null, act: (() => void) | null = null;
     this.gate.update(dt, x, z);
     if (this.gate.canShowId(x, z)) { label = PROMPTS.idCard; act = () => this.showId(); }
-    else if (questPrompt) { label = PROMPTS.guard; act = () => this.interact(questPrompt.quest); }
+    else if (questPrompt && !this.clubs.owns(questPrompt.quest)) { label = PROMPTS.guard; act = () => this.interact(questPrompt.quest); }
     else {
       // Counter shops (Kaka's, Amul…) are point spots on the Cafeteria's wall, inside its 6 m building zone:
       // the nearest point spot you're standing in beats a whole-building zone.

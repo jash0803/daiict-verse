@@ -10,6 +10,9 @@ export interface ShopView {
   items: { id: string; name: string; price: number; blurb: string; perk?: string }[];
 }
 
+type ToastKind = 'info' | 'gold' | 'xp' | 'money';
+interface ToastMsg { text: string; icon: string; kind: ToastKind }
+
 /** Same breakpoint as the phone HUD in systems.css / style.css. */
 const PHONE = matchMedia('(max-width: 720px), (pointer: coarse)');
 
@@ -115,40 +118,70 @@ export class SystemsHud {
   /** Tapping the tracker (switches which quest is tracked). */
   setTrackerHandler(fn: () => void) { this.onTracker = fn; }
 
-  toast(text: string, icon = '', kind: 'info' | 'gold' | 'xp' | 'money' = 'info') {
-    if (PHONE.matches) return this.phoneToast(text, icon, kind);
+  /** One moment, one card: everything raised in the same tick is shown together, and its XP and ₹
+   *  (step + reward + bonuses) are added up under the biggest message. */
+  private batch: { msgs: ToastMsg[]; xp: number; rupees: number; reason: string } | null = null;
+
+  toast(text: string, icon = '', kind: ToastKind = 'info') {
+    this.pending().msgs.push({ text, icon, kind });
+  }
+
+  reward(xp: number, rupees: number, reason: string) {
+    const b = this.pending();
+    b.xp += xp;
+    b.rupees += rupees;
+    if (rupees) b.reason = reason; // names the card when no message came with the reward
+  }
+
+  private pending() {
+    if (!this.batch) {
+      this.batch = { msgs: [], xp: 0, rupees: 0, reason: '' };
+      queueMicrotask(() => this.flush());
+    }
+    return this.batch;
+  }
+
+  private flush() {
+    const { msgs, xp, rupees, reason } = this.batch!;
+    this.batch = null;
+    // Biggest last: it is the one left on phones (one card at a time) and on top on desktop.
+    msgs.sort((a, b) => Number(a.kind === 'gold') - Number(b.kind === 'gold'));
+    const main = msgs.pop();
+    for (const m of msgs) this.show(m.text, m.icon, m.kind);
+    if (main) return this.show(main.text, main.icon, main.kind, xp, rupees);
+    if (!xp && !rupees) return;
+    // Rewards only: top up the card that is still on screen, if it has none of its own yet or is reward-only.
+    const cur = this.toasts.firstElementChild as HTMLDivElement | null;
+    if (PHONE.matches && cur && !cur.classList.contains('out')) {
+      this.setTotals(cur, Number(cur.dataset.xp) + xp, Number(cur.dataset.rupees) + rupees);
+      return this.armPhoneToast(cur, cur.classList.contains('gold') ? 4200 : 2600);
+    }
+    this.show(reason, rupees ? '💰' : '✨', rupees ? 'money' : 'xp', xp, rupees);
+  }
+
+  private show(text: string, icon: string, kind: ToastKind, xp = 0, rupees = 0) {
     const t = document.createElement('div');
     t.className = `sys-toast ${kind}`;
-    t.innerHTML = `${icon ? `<span class="ico">${icon}</span>` : ''}<span>${esc(text)}</span>`;
+    t.innerHTML = `${icon ? `<span class="ico">${icon}</span>` : ''}<span class="sys-toast-body">${text ? `<span>${esc(text)}</span>` : ''}<span class="sys-totals"></span></span>`;
+    this.setTotals(t, xp, rupees);
+    if (PHONE.matches) {
+      this.toasts.replaceChildren(t);
+      return this.armPhoneToast(t, kind === 'gold' ? 4200 : 2600);
+    }
     this.toasts.prepend(t);
     while (this.toasts.children.length > 5) this.toasts.lastElementChild!.remove();
     setTimeout(() => t.classList.add('out'), kind === 'gold' ? 4200 : 2600);
     setTimeout(() => t.remove(), kind === 'gold' ? 4700 : 3100);
   }
 
-  /** Phones: one toast at a time, never a stack. Rewards that arrive with a bigger toast
-   *  ("Quest done" + "+40 XP" + "+₹20") ride along as chips; a bigger toast replaces a smaller one. */
-  private phoneTimers: number[] = [];
-  private phoneToast(text: string, icon: string, kind: 'info' | 'gold' | 'xp' | 'money') {
-    const rank = { xp: 0, money: 0, info: 1, gold: 2 }[kind];
-    const cur = this.toasts.firstElementChild as HTMLDivElement | null;
-    const live = cur && !cur.classList.contains('out');
-    const curRank = Number(cur?.dataset.rank);
-    if (live && (rank < curRank || (rank === 0 && curRank === 0))) {
-      const chip = document.createElement('small');
-      chip.className = `sys-chip ${kind}`;
-      chip.textContent = `${icon} ${text}`.trim();
-      cur!.querySelector('.sys-chips')!.append(chip);
-      this.armPhoneToast(cur!, curRank === 2 ? 4200 : 2600);
-      return;
-    }
-    const t = document.createElement('div');
-    t.className = `sys-toast ${kind}`;
-    t.dataset.rank = String(rank);
-    t.innerHTML = `${icon ? `<span class="ico">${icon}</span>` : ''}<span class="sys-toast-body"><span>${esc(text)}</span><span class="sys-chips"></span></span>`;
-    this.toasts.replaceChildren(t);
-    this.armPhoneToast(t, kind === 'gold' ? 4200 : 2600);
+  private setTotals(t: HTMLDivElement, xp: number, rupees: number) {
+    t.dataset.xp = String(xp);
+    t.dataset.rupees = String(rupees);
+    t.querySelector('.sys-totals')!.textContent = [xp && `+${xp} XP`, rupees && `+₹${rupees}`].filter(Boolean).join(' · ');
   }
+
+  /** Phones: one card at a time, never a stack. */
+  private phoneTimers: number[] = [];
   private armPhoneToast(t: HTMLDivElement, ms: number) {
     this.phoneTimers.forEach(clearTimeout);
     this.phoneTimers = [
@@ -216,7 +249,7 @@ export class SystemsHud {
     const none = !f.some((x) => x.live);
     const live = f.find((x) => x.live);
     const row = (x: EventsData[number]) =>
-      `<li class="${x.live ? 'live' : ''}" style="--ev:${x.color}"><span class="ico">${x.icon}</span><div><strong>${esc(x.name)}${x.live ? ' <i class="pill">LIVE</i>' : ''}</strong><span>${esc(x.blurb)}</span></div><button data-fest="${x.id}" class="${x.live ? 'on' : ''}">${x.live ? 'Live' : 'Start'}</button></li>`;
+      `<li class="${x.live ? 'live' : ''}" style="--ev:${x.color}"><span class="ico">${x.icon}</span><div><strong>${esc(x.name)}${x.live ? ' <i class="pill">LIVE</i>' : ''}</strong><span>${esc(x.blurb)}</span></div><button data-fest="${x.live ? '' : x.id}" class="${x.live ? 'on' : ''}">${x.live ? 'Stop' : 'Start'}</button></li>`;
     const groups = COMMITTEES.map((c) => {
       const evs = f.filter((x) => x.committee === c.id);
       if (!evs.length) return '';

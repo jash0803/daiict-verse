@@ -1,6 +1,6 @@
 /**
  * Events engine (D1). The player picks which festival is live from the 🎉 Events panel (saved in
- * localStorage; dates no longer start anything, owner's call 2026-12-16). While one is live it:
+ * localStorage). There are no dates or hours: only the panel starts and stops one. While one is live it:
  *  - shows the HUD banner ("🎉 Synapse live at OAT"); tapping it sets a waypoint,
  *  - marks the event on the minimap (and a light beacon in the world),
  *  - pulls part of the student crowd there through `People.setCrowd`,
@@ -9,10 +9,10 @@
  *
  * Event modules export `build(ctx: EventContext): EventStage | Promise<EventStage>`. They are only fetched while
  * their event is live. Debug: `?event=<id>` overrides the player's pick (`?event=none` turns them all off).
- * Content lives in src/content/events.ts (its dates are kept for notice boards only).
+ * Content lives in src/content/events.ts.
  */
 import * as THREE from 'three';
-import { EVENTS, EVENT_TEXT, type DateRange, type EventDef } from '../content/events';
+import { EVENTS, EVENT_TEXT, type EventDef } from '../content/events';
 import { pick } from '../content/lines';
 import type { Ring, Vec2 } from '../world/geo';
 import type { Waypoint } from '../ui/waypoint';
@@ -66,26 +66,6 @@ const CHOSEN_KEY = 'daiict-verse:event';
 const CHECK_S = 5;
 const params = new URLSearchParams(location.search);
 const FORCE = params.get('event');
-const FAKE_DATE = params.get('date');
-
-const shiftDay = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 864e5).toISOString().slice(0, 10);
-
-function inRange(day: string, r: DateRange): boolean {
-  if (r.from.length > 5) return day >= r.from && day <= r.to;
-  const md = day.slice(5);
-  return r.from <= r.to ? md >= r.from && md <= r.to : md >= r.from || md <= r.to; // e.g. 12-30 … 01-02
-}
-const onDay = (def: EventDef, day: string) => def.dates.some((r) => inRange(day, r));
-
-/** Live now? Windows past 24 h belong to the previous date (Navratri 20:00–01:00). */
-export function isLive(def: EventDef, day: string, hour: number): boolean {
-  const w = def.window;
-  if (!w) return onDay(def, day);
-  if (onDay(def, day) && hour >= w[0] && hour < Math.min(w[1], 24)) return true;
-  return w[1] > 24 && hour < w[1] - 24 && onDay(def, shiftDay(day, -1));
-}
-
-const fmtHour = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
 function circle(at: Vec2, r: number, n = 16): Ring {
   const out: Ring = [];
@@ -96,10 +76,7 @@ function circle(at: Vec2, r: number, n = 16): Ring {
 export class Events {
   /** The live event, or null. */
   active: EventDef | null = null;
-  /** Today's next event that hasn't opened yet (banner shows "from 18:00"). */
-  upcoming: EventDef | null = null;
   private people: CrowdHost | null = null;
-  private extra = new Map<string, DateRange[]>();
   private banner: EventBanner;
   private checkT = 0;
   private hour = 12;
@@ -136,27 +113,11 @@ export class Events {
     if (FORCE && FORCE !== 'none' && !EVENTS.some((e) => e.id === FORCE)) console.error(`[events] unknown ?event=${FORCE}. Known: ${EVENTS.map((e) => e.id).join(', ')}`);
   }
 
-  /** Extra date ranges for an event (the F2 calendar feeds real dates in here). */
-  addDates(id: string, ranges: DateRange[]) {
-    this.extra.set(id, [...(this.extra.get(id) ?? []), ...ranges]);
-    this.checkT = 0;
-  }
-
   /** Called with the new live event (or null) whenever it changes. */
   onChange(fn: (e: EventDef | null) => void) { this.listeners.push(fn); }
 
   /** Photo-mode stickers for the live event (A4). */
   stickers(): string[] { return this.active?.stickers ?? []; }
-
-  /** All events with their merged dates, for notice boards. */
-  all(): EventDef[] { return EVENTS.map((e) => this.withExtra(e)); }
-
-  private withExtra(e: EventDef): EventDef {
-    const x = this.extra.get(e.id);
-    return x ? { ...e, dates: [...e.dates, ...x] } : e;
-  }
-
-  private today() { return FAKE_DATE && /^\d{4}-\d{2}-\d{2}$/.test(FAKE_DATE) ? FAKE_DATE : istDay(); }
 
   update(dt: number, x: number, z: number, hour: number) {
     this.time += dt;
@@ -164,12 +125,7 @@ export class Events {
     if ((this.checkT -= dt) <= 0) { this.checkT = CHECK_S; this.schedule(); }
     const e = this.active;
     if (!e) {
-      const u = this.upcoming;
-      const p = u && this.o.places.get(u.place);
-      this.banner.set(u && u.window ? {
-        live: false, icon: u.icon, color: u.color, title: u.name, sub: u.blurb,
-        rest: EVENT_TEXT.soon(u.placeName ?? p?.name ?? u.place, fmtHour(u.window[0])), short: EVENT_TEXT.soonShort(fmtHour(u.window[0])),
-      } : null);
+      this.banner.set(null);
       return;
     }
     if ((this.chatterT -= dt) <= 0) { this.chatterT = 8; this.chatter = `“${pick(e.lines)}”`; }
@@ -191,8 +147,7 @@ export class Events {
   private schedule() {
     const id = FORCE ? (FORCE === 'none' ? null : FORCE) : this.chosen;
     const live = id ? EVENTS.find((e) => e.id === id) ?? null : null;
-    this.upcoming = null;
-    if (live?.id !== this.active?.id) this.start(live ? this.withExtra(live) : null);
+    if (live?.id !== this.active?.id) this.start(live);
   }
 
   /** Start a festival (or stop with null). Called from the Events panel; remembered across visits. */
@@ -264,7 +219,7 @@ export class Events {
   }
 
   private guide() {
-    const e = this.active ?? this.upcoming;
+    const e = this.active;
     if (!e) return;
     const p = this.o.places.get(e.place);
     if (!p) return;
@@ -276,7 +231,7 @@ export class Events {
     this.o.toast(`${EVENT_TEXT.arrive(e)} ${pick(e.lines)}`, e.icon);
     let seen: Record<string, string> = {};
     try { seen = JSON.parse(localStorage.getItem(ATTENDED_KEY) || '{}') ?? {}; } catch { /* corrupt: start over */ }
-    const day = this.today();
+    const day = istDay();
     if (seen[e.id] === day) return;
     seen[e.id] = day;
     localStorage.setItem(ATTENDED_KEY, JSON.stringify(seen));

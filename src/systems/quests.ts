@@ -61,7 +61,7 @@ const STEP_XP = 15;
 export class Quests {
   private dayCheck = 0;
 
-  constructor(private data: SaveData, private bus: Bus, private career: Career, private places: Places, private onToast: (t: string) => void) {
+  constructor(private data: SaveData, private bus: Bus, private career: Career, private places: Places, private onToast: (t: string, icon?: string) => void) {
     bus.on('purchase', ({ shop, item }) => {
       for (const q of this.active()) {
         const s = q.steps[this.state(q).step];
@@ -150,7 +150,7 @@ export class Quests {
       st.step = q.steps.length - 1;
       if (q.daily) st.doneDay = istDay();
       if (q.id === 'first-day') this.data.freeRoam = true;
-      this.onToast(TOASTS.questDone(q.text.title));
+      this.onToast(TOASTS.questDone(q.text.title), '✅');
       this.career.addXp(q.reward.xp, q.text.title);
       this.career.earn(q.reward.rupees, q.text.title);
       if (this.data.tracked === q.id) this.data.tracked = null;

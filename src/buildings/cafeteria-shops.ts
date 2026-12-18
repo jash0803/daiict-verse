@@ -6,22 +6,22 @@
  * by the south perimeter wall, south of the hostels. (w1374932457, the 4th "4 m shop" in the brief, is the hut at the
  * Main Gate and is already claimed and built by main-gate.ts, so it is left alone here.)
  *
- * What the photos show (refs/buildings/cafeteria-shops/web, owner photos first): the Cafeteria's food counters open onto a
- * gravel courtyard on its north side, between the building and the OAT, shaded by trees with bougainvillea and hedges.
- * Part of it is roofed by a big green translucent sheet canopy on steel columns and trusses, filled with timber picnic
- * tables on maroon frames. A curtain fountain in a kidney-shaped pond with a low railing and a ring of hedges sits
- * in the courtyard (owner-04). The counters have a dark blue-grey fascia over them, and there's an external steel stair
- * up to the first floor.
+ * What the owner photos show: the Cafeteria opens onto a gravel courtyard on its north side, between the building and
+ * the OAT, shaded by
+ * trees with bougainvillea. The open gravel is furnished with salmon-pink faux-wood concrete table-and-bench sets set
+ * down loosely; a white sheet shelter with pale timber tables stands on the west side; a curtain fountain in a
+ * kidney-shaped pond (owner-04) sits to the east. The Cafeteria's own entrance is no glazed door but a double-height open
+ * passage through the building under a cantilevered porch slab on two round columns, with raked fins under its ends.
  *
- * The plan is a chevron: a flat middle (with a recessed entrance) and two arms angled back south-west and south-east.
- * Kaka's Shop is at the foot of the steel stair, and the Amul counter (owner-02: an opening in the cream wall with an
- * "Amul" board over a fridge) is right beside it. The kitchen side (south) has high ventilators, a rear door, ACs and
- * exhausts.
+ * The plan is a chevron: a flat middle (the porch) and two arms angled back south-west and south-east. Kaka's Shop is at
+ * the foot of the external steel stair, and the Amul counter (owner-02) is right beside it, under a blue-grey chajja.
+ * The kitchen side (south) has high ventilators, a rear door, ACs and exhausts.
  *
  * The four food stalls (owner-05), west → east Non-Veg, Shinestar, Padma Kamal, Veg, are built into the back of the OAT:
- * a curved block under the grassed berm whose counters face the canopy (naac-cafeteria-seating-2 shows these counters
- * with the blue-grey fascia right at the canopy edge). The block's roof is grassed and meets the berm, and its arc is
- * computed from the SAC1/OAT footprints exactly as sac-oat.ts places the bowl.
+ * a curved counter band with glazed hatches, a cream dado with yellow stripes and a dark green
+ * fascia; above it a curved cream wall rises to the promenade with a pipe railing on top. A flat green translucent
+ * lean-to on white posts covers the western half of the front, with long timber tables under it. The arc is computed
+ * from the SAC1/OAT footprints exactly as sac-oat.ts places the bowl.
  *
  * NesCafe (owner-03) is a kiosk with a wide hipped corrugated-metal roof, a wood-panelled front with a big glass
  * counter full of snack packets, "NESCAFÉ" letters standing on the roof, and gravel all round.
@@ -30,7 +30,7 @@
  * middle = Juice Centre, east box = shuttered. Labels this module returns are picked up by src/systems/shops.ts (it
  * matches /kaka/, /amul/, /juice/, /laxmi/, /k\+\+/), so the in-game shops sit at these counters.
  *
- * Draw calls: 1 merged solid + 1 glass + 1 translucent mesh (canopy roof + fountain water) + 1 sign atlas = 4.
+ * Draw calls: 1 merged solid + 1 glass + 1 translucent mesh (lean-to sheets + fountain water) + 1 sign atlas = 4.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,7 +48,7 @@ const CLINIC = 'w1432594588';
 const SAC1 = 'w396823923', OAT = 'w396824075'; // read-only: their footprints place the stall block under the OAT berm
 
 const FASCIA = '#3a5570';   // blue-grey counter fascia (photo naac-cafeteria-seating-2)
-const FRAME = '#7a2e3a';    // maroon picnic-table frames
+const FRAME = '#3d2a1f';    // dark timber frames of the long tables under the green lean-to
 const GRAVEL = '#bcae96';
 const LEAF = '#4f7d3a';
 const BOUG = '#c8407e';     // bougainvillea
@@ -96,19 +96,17 @@ export const item: ItemModule = {
     const cafeFp = building(CAFE).footprint;
     cafeteria(bag, kit, props, cafeFp, out);
     const trans: Trans = { pos: [], col: [] };
-    courtyard(bag, kit, props, clear, out, trans);
+    const leanTo = oatStalls(bag, kit, building(SAC1).footprint, building(OAT).footprint, out, trans, clear);
+    courtyard(bag, kit, props, clear, out, leanTo);
     fountain(bag, kit, clear, out, trans);
-    oatStalls(bag, kit, building(SAC1).footprint, building(OAT).footprint, out);
     nescafe(bag, kit, props, building(NES).footprint, out);
     clinic(bag, kit, props, building(CLINIC).footprint, out);
     shopRow(bag, kit, props, ROW.map((r) => ({ fp: building(r.id).footprint, fronts: r.fronts })), out);
     // Shade trees (with bougainvillea) all over the gravel courtyard, around NesCafe and by the shop row.
-    const trees: [number, number, boolean][] = [
-      [-235, -10, true], [-239, -3, false], [-232, -16, false], [-245, -6, false], [-198.5, -5.5, true], [-191, -13, false],
-      [-180, 1, false], [-179, 10, true], [-177, -6, false], [-230, 321, false], [-243, 9, true], [-248, 2, false],
-      [-238.5, 10, false], [-189.5, -1.5, false], [-186, 6, true], [-160, 6, true], [-166, -1, false], [-196, -16.5, false],
-    ];
-    for (const [x, z, b] of trees) if (clear(x, z, 1.6)) tree(bag, kit, x, z, b, 0.85 + ((x * 7 + z * 3) % 5 + 5) % 5 * 0.06);
+    for (const [x, z, b] of TREES) {
+      if (!clear(x, z, 1.6) || pointInRing(x, z, leanTo)) continue;
+      tree(bag, kit, x, z, b, 0.85 + ((x * 7 + z * 3) % 5 + 5) % 5 * 0.06);
+    }
 
     const group = bag.toGroup('cafeteria-shops');
     const blockers = [...group.children];
@@ -118,6 +116,14 @@ export const item: ItemModule = {
     return { group, colliders: out.colliders, cameraBlockers: blockers, labels: out.labels, doors: out.doors };
   },
 };
+
+/** Shade trees (some with bougainvillea) over the gravel court, round NesCafe and by the shop row. */
+const TREES: [number, number, boolean][] = [
+  [-218, -6.5, false], [-209.5, -3, false], [-222.5, -1.5, true], [-205, -9, false],
+  [-235, -10, true], [-239, -3, false], [-232, -16, false], [-245, -6, false], [-198.5, -5.5, true], [-191, -13, false],
+  [-180, 1, false], [-179, 10, true], [-177, -6, false], [-230, 321, false], [-243, 9, true], [-248, 2, false],
+  [-238.5, 10, false], [-189.5, -1.5, false], [-186, 6, true], [-160, 6, true], [-166, -1, false], [-196, -16.5, false],
+];
 
 // ====================================================================== shared helpers
 /** Drop vertices where the outline barely turns (OSM splits long walls into collinear pieces). */
@@ -188,15 +194,39 @@ function clearance(campus: Campus) {
   };
 }
 
-/** Timber picnic table with attached benches on maroon A-frames; long axis along local x, rotated by yaw. */
-function picnicTable(bag: GeoBag, kit: KitT, x: number, z: number, yaw: number) {
+/** Timber dining table with attached benches on dark A-frames (under the green lean-to); long axis along local x. */
+function picnicTable(bag: GeoBag, kit: KitT, x: number, z: number, yaw: number, len = 1.8, top: Parameters<GeoBag['add']>[0] | string = 'wood') {
   const P = (lx: number, lz: number): [number, number] => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
-  bag.add('wood', kit.box(1.8, 0.06, 0.75, x, 0.76, z, yaw));
+  const add = (k: string, g: THREE.BufferGeometry) => (k in kit.PALETTE ? bag.add(k as Parameters<GeoBag['add']>[0], g) : bag.addColor(k, g));
+  add(top, kit.box(len, 0.06, 0.75, x, 0.76, z, yaw));
   for (const s of [-1, 1]) {
     const [bx, bz] = P(0, s * 0.62);
-    bag.add('wood', kit.box(1.8, 0.05, 0.28, bx, 0.45, bz, yaw));
-    const [fx, fz] = P(s * 0.68, 0);
-    bag.addColor(FRAME, kit.box(0.06, 0.74, 1.45, fx, 0.37, fz, yaw));
+    add(top, kit.box(len, 0.05, 0.28, bx, 0.45, bz, yaw));
+    for (const e of len > 2 ? [-1, 0, 1] : [-1, 1]) {
+      const [fx, fz] = P(e * (len / 2 - 0.22), 0);
+      if (s > 0) bag.addColor(FRAME, kit.box(0.06, 0.74, 1.45, fx, 0.37, fz, yaw));
+    }
+  }
+}
+
+/**
+ * The open court's furniture: salmon-pink faux-wood concrete — a slatted table between two
+ * backed benches, set down loosely, not in rows. Long axis along local x.
+ */
+const PINK = '#e4b2a5', PINK_D = '#cc988c';
+function pinkSet(bag: GeoBag, kit: KitT, x: number, z: number, yaw: number) {
+  const P = (lx: number, lz: number): [number, number] => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+  const at = (lx: number, lz: number, w: number, h: number, d: number, y: number, c = PINK) => {
+    const [px, pz] = P(lx, lz);
+    bag.addColor(c, kit.box(w, h, d, px, y, pz, yaw));
+  };
+  at(0, 0, 1.5, 0.07, 0.62, 0.72);                                  // table top
+  for (const s of [-1, 1]) at(s * 0.55, 0, 0.12, 0.7, 0.5, 0.35, PINK_D);
+  for (const s of [-1, 1]) {
+    const lz = s * 0.85;
+    at(0, lz, 1.6, 0.06, 0.4, 0.44);                                // seat slats
+    at(0, lz + s * 0.24, 1.6, 0.3, 0.05, 0.75);                     // backrest (two slats read as one)
+    for (const e of [-1, 1]) at(e * 0.65, lz + s * 0.05, 0.1, 0.9, 0.5, 0.45, PINK_D); // end frames
   }
 }
 
@@ -292,26 +322,40 @@ function cafeteria(bag: GeoBag, kit: KitT, props: Props, fp: Ring, out: Out) {
     const isEnt = e === entrance, isNe = e === ne;
     // first floor: dining-hall windows all round
     for (const t of bays(e.len, 3.0, 1.2)) {
-      if (isEnt && Math.abs(t - e.len / 2) < 3.4) continue;
+      if (isEnt && Math.abs(t - e.len / 2) < 5.4) continue;
       if (isNe && t > e.len - 3.6 && t < e.len - 1.2) continue;
       win(bag, kit, e, t, PL + FH + 0.9, 1.5, 1.5);
     }
     if (front) {
-      // ground floor: food counters under a deep chajja with the blue-grey fascia
-      onWall(bag, kit, 'concrete', e, e.len / 2, 0.55, e.len, 0.15, 1.1, PL + 2.95);
-      onWall(bag, kit, FASCIA, e, e.len / 2, 1.1, e.len, 0.5, 0.08, PL + 2.8);
-      onWall(bag, kit, FASCIA, e, e.len / 2, 0.04, e.len, 0.55, 0.08, PL + 2.72);
       if (isEnt) {
-        // recessed main entrance: two glazed double doors with a glass screen between
-        for (const s of [-1, 1]) {
-          const t = e.len / 2 + s * 2.6;
-          onWall(bag, kit, 'dark', e, t, 0.04, 2.0, 2.4, 0.08, PL + 1.2);
-          onWall(bag, kit, 'frame', e, t, 0.08, 2.3, 0.15, 0.12, PL + 2.48);
+        // No doors: a double-height open passage straight through
+        // the building (dining hall inside), under a cantilevered porch slab on two round columns, with raked fins
+        // fanning under the slab ends
+        const c = e.len / 2, PH = PL + 4.6;
+        onWall(bag, kit, 'dark', e, c, 0.04, 6.6, PH - PL, 0.08, PL + (PH - PL) / 2);
+        onWall(bag, kit, 'cream', e, c, 1.9, 10.0, 0.5, 3.8, PH + 0.25);
+        onWall(bag, kit, 'band', e, c, 3.75, 10.1, 0.12, 0.1, PH + 0.44);
+        for (const sgn of [-1, 1]) {
+          const [cx, cz] = kit.onEdge(e, c + sgn * 2.7, 3.0);
+          bag.add('cream', kit.cylinder(0.28, 0.3, PH, cx, PH / 2, cz, 10));
+          out.colliders.push(sq([cx, cz], 0.3));
+          for (let j = 0; j < 6; j++) {
+            const [fx, fz] = kit.onEdge(e, c + sgn * (4.4 - j * 0.12), 0.45 + j * 0.6);
+            const g = new THREE.BoxGeometry(0.12, 1.5, 0.3).rotateZ(-sgn * (0.25 + j * 0.13)).rotateY(e.rotY).translate(fx, PH - 0.7, fz);
+            bag.add('cream', g);
+          }
         }
-        onWall(bag, kit, 'glass', e, e.len / 2, 0.03, 2.6, 1.8, 0.06, PL + 1.5);
-        out.doors.push({ name: 'Cafeteria', pos: kit.onEdge(e, e.len / 2, 2.5) });
-        out.signs.push(signOn(kit, e, e.len / 2, PL + FH + 0.35, 0.08, { text: 'CAFETERIA', w: 6.0, h: 0.95, bg: '#f4efe3', fg: '#1f3b5c' }));
+        { const [px, pz] = kit.onEdge(e, c, 1.9); bag.add('concrete', kit.box(10.0, PL, 3.8, px, PL / 2, pz, e.rotY)); } // porch floor
+        out.doors.push({ name: 'Cafeteria', pos: kit.onEdge(e, c, 2.5) });
+        // The only lettering in the photos is a small white "Cafeteria" plate on a post at the path
+        const [sx, sz] = kit.onEdge(e, c + 5.6, 4.6);
+        bag.add('metal', kit.cylinder(0.04, 0.04, 2.2, sx, 1.1, sz, 6));
+        out.signs.push({ text: 'Cafeteria', w: 1.3, h: 0.32, bg: '#f7f7f2', fg: '#1f2a33', pos: [sx, sz], y: 2.15, yaw: faceYaw(e.normal) });
       } else if (isNe) {
+        // Kaka's + Amul keep their deep chajja with the blue-grey fascia (owner photos)
+        onWall(bag, kit, 'concrete', e, e.len / 2, 0.55, e.len, 0.15, 1.1, PL + 2.95);
+        onWall(bag, kit, FASCIA, e, e.len / 2, 1.1, e.len, 0.5, 0.08, PL + 2.8);
+        onWall(bag, kit, FASCIA, e, e.len / 2, 0.04, e.len, 0.55, 0.08, PL + 2.72);
         for (const s of STALLS) if (s.wall === 'e') stall(bag, kit, props, e, s, out);
         for (const t of bays(e.len, 3.0, 1.2)) if (t < 2.2) win(bag, kit, e, t, PL + 0.9, 1.5, 1.4, false);
       } else {
@@ -451,73 +495,69 @@ const COURT: Ring = [
   [-181, -2], [-182.5, 9], [-185.5, 15.5], [-192, 13], [-206, 5], [-224, 5], [-241, 16.5], [-249, 13],
 ];
 
-function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: number, r: number) => boolean, out: Out, trans: Trans) {
+function courtyard(bag: GeoBag, kit: KitT, props: Props, clear: (x: number, z: number, r: number) => boolean, out: Out, keepOut: Ring) {
   const B = kit.box;
-  const X0 = -229.5, X1 = -200.5, Z0 = -15.5, Z1 = -1.2, ZC = (Z0 + Z1) / 2;
-  const EAVE = 4.1, RIDGE = 5.1;
-  const roofY = (z: number) => RIDGE - (RIDGE - EAVE) * (Math.abs(z - ZC) / (ZC - Z0));
-
   // gravel floor of the whole courtyard
   bag.addColor(GRAVEL, kit.flat(COURT, [], 0.05));
 
-  // column grid: eaves lines + ridge line; skip columns that would stand on a footway
-  const NX = 5, cols: Vec2[] = [];
-  const xs = Array.from({ length: NX }, (_, i) => X0 + ((X1 - X0) * i) / (NX - 1));
-  for (const x of xs) {
-    for (const [z, h] of [[Z0, EAVE], [ZC, RIDGE], [Z1, EAVE]] as [number, number][]) {
-      if (!clear(x, z, 0.15)) continue;
-      bag.add('metal', B(0.2, h, 0.2, x, h / 2, z));
-      bag.add('concrete', B(0.45, 0.25, 0.45, x, 0.12, z));
-      cols.push([x, z]);
+  // ---------------- the white sheet shelter on the west side: shallow gable on
+  // slim white posts, pale timber tables under it
+  const SX = -227.5, SZ = -4.2, LX = 8.4, LZ = 5.2, EAVE = 2.9, RIDGE = 3.35;
+  const shelter: Ring = [[SX - LX / 2 - 0.5, SZ - LZ / 2 - 0.5], [SX + LX / 2 + 0.5, SZ - LZ / 2 - 0.5], [SX + LX / 2 + 0.5, SZ + LZ / 2 + 0.5], [SX - LX / 2 - 0.5, SZ + LZ / 2 + 0.5]];
+  {
+    const slope = Math.atan2(RIDGE - EAVE, LZ / 2), half = Math.hypot(LZ / 2 + 0.3, RIDGE - EAVE);
+    for (const s of [-1, 1]) {
+      const g = new THREE.BoxGeometry(LX + 0.6, 0.05, half).rotateX(s * slope).translate(SX, (EAVE + RIDGE) / 2 + 0.05, SZ + (s * (LZ / 2 + 0.3)) / 2);
+      bag.addColor('#eceae4', g);
     }
-    // rafters (both slopes) on every column line
-    for (const [za, zb] of [[Z0, ZC], [ZC, Z1]]) {
-      const ya = roofY(za), yb = roofY(zb), dz = zb - za, dy = yb - ya, L = Math.hypot(dz, dy);
-      const g = new THREE.BoxGeometry(0.14, 0.28, L).rotateX(Math.atan2(-dy, dz)).translate(x, (ya + yb) / 2 - 0.12, (za + zb) / 2);
-      bag.add('metal', g);
+    for (const fx of [-0.5, -1 / 6, 1 / 6, 0.5]) for (const s of [-1, 1]) {
+      const x = SX + fx * LX, z = SZ + (s * LZ) / 2;
+      if (!clear(x, z, 0.1)) continue;
+      bag.add('white', kit.cylinder(0.05, 0.05, EAVE, x, EAVE / 2, z, 6));
+      out.colliders.push(sq([x, z], 0.1));
     }
-  }
-  // purlins + eave gutters + ridge cap
-  for (const f of [0, 0.33, 0.66]) for (const s of [-1, 1]) {
-    const z = ZC + s * f * (ZC - Z0);
-    bag.add('metal', B(X1 - X0 + 0.6, 0.09, 0.09, (X0 + X1) / 2, roofY(z) + 0.05, z));
-  }
-  for (const z of [Z0, Z1]) bag.addColor('#3f7a62', B(X1 - X0 + 0.8, 0.18, 0.14, (X0 + X1) / 2, EAVE + 0.06, z));
-  bag.addColor('#3f7a62', B(X1 - X0 + 0.8, 0.1, 0.35, (X0 + X1) / 2, RIDGE + 0.16, ZC));
-
-  // translucent green roof sheets
-  const green = new THREE.Color('#63b493');
-  const q = (za: number, zb: number) => {
-    const ya = roofY(za) + 0.12, yb = roofY(zb) + 0.12, xa = X0 - 0.4, xb = X1 + 0.4;
-    triT(trans, green, 0.62, xa, ya, za, xb, ya, za, xb, yb, zb, xa, ya, za, xb, yb, zb, xa, yb, zb);
-  };
-  q(Z0 - 0.3, ZC); q(ZC, Z1 + 0.3);
-
-  // picnic tables in rows, long axis north–south (perpendicular to the counters, as in the photos)
-  const rowsZ = [-13.4, -10.5, -5.8, -2.9];
-  for (let x = X0 + 2.6; x < X1 - 1.4; x += 3.15) {
-    for (const z of rowsZ) {
-      if (cols.some(([cx, cz]) => Math.abs(cx - x) < 1.0 && Math.abs(cz - z) < 1.3)) continue;
-      if (!clear(x, z, 0.9)) continue;
-      picnicTable(bag, kit, x, z, Math.PI / 2);
+    for (const s of [-1, 1]) bag.add('white', B(LX + 0.2, 0.12, 0.08, SX, EAVE - 0.06, SZ + (s * LZ) / 2));
+    bag.add('white', B(LX + 0.2, 0.1, 0.1, SX, RIDGE, SZ));
+    for (const fx of [-0.3, 0, 0.3]) for (const dz of [-1.2, 1.2]) {
+      const x = SX + fx * LX, z = SZ + dz;
+      if (clear(x, z, 0.9)) picnicTable(bag, kit, x, z, Math.PI / 2, 1.8, '#a8835c');
     }
   }
-  // a few tables out under the trees west of the canopy
-  for (const [x, z] of [[-234.5, -6.5], [-237.5, -11.5], [-233, -1.5]] as Vec2[]) if (clear(x, z, 1.0)) picnicTable(bag, kit, x, z, 0.3);
-  // lamp posts + bins at the canopy corners
-  for (const [x, z] of [[X0 - 1.2, Z0 - 0.8], [X1 + 1.2, Z0 - 0.8]] as Vec2[]) if (clear(x, z, 0.3)) props.add('lampPost', x, z, 0);
-  props.add('dustbin', X0 - 0.8, ZC, 0);
-  for (let k = 0; k < 5; k++) { const x = X0 - 2.2, z = Z0 + 3 + k * 0.7; if (clear(x, z, 0.2)) props.add('parkedCycle', x, z, Math.PI / 2 + (k % 2) * 0.08); }
 
-  out.colliders.push(...cols.map((p) => sq(p, 0.16)));
+  // ---------------- pink concrete bench-and-table sets, loosely scattered over the open gravel
+  const fount = (x: number, z: number) => Math.hypot(x - FOUNT[0], z - FOUNT[1]) < 4.6;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const placed: Vec2[] = [];
+  for (let z = -13; z <= 1; z += 3.1) {
+    for (let x = -246; x <= -187; x += 3.4) {
+      const px = x + (rnd() - 0.5) * 1.4, pz = z + (rnd() - 0.5) * 1.2, yaw = (rnd() - 0.5) * 0.9 + (rnd() < 0.3 ? Math.PI / 2 : 0);
+      if (!pointInRing(px, pz, COURT) || pointInRing(px, pz, keepOut) || pointInRing(px, pz, shelter) || fount(px, pz)) continue;
+      if (placed.some(([qx, qz]) => Math.hypot(qx - px, qz - pz) < 2.9) || TREES.some(([tx, tz]) => Math.hypot(tx - px, tz - pz) < 1.4)) continue;
+      if (!clear(px, pz, 1.3)) continue;
+      pinkSet(bag, kit, px, pz, yaw);
+      placed.push([px, pz]);
+    }
+  }
+  // lamp posts, bins (green + blue pair at the counters, as in the photo) and a cycle line
+  for (const [x, z] of [[-231, -9], [-200, -9]] as Vec2[]) if (clear(x, z, 0.3)) props.add('lampPost', x, z, 0);
+  props.add('dustbin', -214.5, -12.5, 0);
+  props.add('dustbin', -213.7, -12.5, 0);
+  for (let k = 0; k < 5; k++) { const x = -233, z = -2 + k * 0.7; if (clear(x, z, 0.2)) props.add('parkedCycle', x, z, Math.PI / 2 + (k % 2) * 0.08); }
 }
 
 // ====================================================================== the four stalls under the OAT berm
 /**
  * Same bowl maths as sac-oat.ts oatBowl(): focus F = 6 m in front of SAC1's stage edge, berm from radius RP (28.4 m, at
  * the top promenade, 5.04 m up) down to RB (mean radius of the OAT outline's far points, ~37 m) at the ground.
+ *
+ * The stall fronts are a flat-roofed counter band with a dark green fascia, a cream dado with yellow stripes and glazed
+ * hatches; above them a curved cream wall rises to the promenade with
+ * a pipe railing on top (no grass shows). The western half of the front carries a flat green translucent lean-to on
+ * white posts, filled with long brown timber tables. Returns the canopy's footprint so trees keep out of it.
  */
-function oatStalls(bag: GeoBag, kit: KitT, fpSac: Ring, fpOat: Ring, out: Out) {
+const STALL_GREEN = '#2e463b';
+function oatStalls(bag: GeoBag, kit: KitT, fpSac: Ring, fpOat: Ring, out: Out, trans: Trans, clear: (x: number, z: number, r: number) => boolean): Ring {
   const oc: Vec2 = fpOat.reduce<Vec2>((s, p) => [s[0] + p[0] / fpOat.length, s[1] + p[1] / fpOat.length], [0, 0]);
   let se: Edge | undefined, best = Infinity;
   for (const e of kit.edges(fpSac)) {
@@ -525,29 +565,47 @@ function oatStalls(bag: GeoBag, kit: KitT, fpSac: Ring, fpOat: Ring, out: Out) {
     const d = Math.hypot(e.mid[0] - oc[0], e.mid[1] - oc[1]);
     if (d < best) { best = d; se = e; }
   }
-  if (!se) return;
+  if (!se) return [];
   const N = se.normal, F: Vec2 = [se.mid[0] + N[0] * 6, se.mid[1] + N[1] * 6], th0 = Math.atan2(N[0], N[1]);
   let rS = 0, rN = 0;
   for (const p of fpOat) { const r = Math.hypot(p[0] - F[0], p[1] - F[1]); if (r > 30) { rS += r; rN++; } }
   const RB = rN ? rS / rN : 37, RP = 28.4, YT = 12 * 0.42;
-  const H = 3.4, RIN = RB - (H / YT) * (RB - RP) - 0.3, RF = RB + 0.3; // block from where the berm is H high out to the foot
+  const H = 3.4, RF = RB + 0.3, RW = RF - 0.5; // RW: the cream upper wall, set back behind the chajja
+  const RIN = RP - 0.3;                         // the block fills the berm right up to the promenade
   const P = (r: number, th: number): Vec2 => [F[0] + Math.sin(th) * r, F[1] + Math.cos(th) * r];
+  const B = kit.box;
   // the stalls face the canopy, between the footways that reach the OAT's corners
   const ths = STALLS.filter((s) => s.wall === 'oat');
   const TA = th0 - 0.18, TB = th0 + 0.38, n = ths.length, SEG = 4 * n;
   const thAt = (k: number) => TA + ((TB - TA) * k) / SEG;
+  const arc = (r: number, k0: number, k1: number): Ring => { const o: Ring = []; for (let k = k0; k <= k1; k++) o.push(P(r, thAt(k))); return o; };
+  const band = (r0: number, r1: number, k0 = 0, k1 = SEG): Ring => [...arc(r1, k0, k1), ...arc(r0, k0, k1).reverse()];
+  const chord = (r: number, k: number, key: Parameters<GeoBag['add']>[0] | string, h: number, d: number, y: number) => {
+    const a = P(r, thAt(k)), b = P(r, thAt(k + 1)), len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.04;
+    const g = B(len, h, d, (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, kit.yawAlong(a, b));
+    if (key in kit.PALETTE) bag.add(key as Parameters<GeoBag['add']>[0], g); else bag.addColor(key, g);
+  };
 
-  // roof slab (concrete edge, grassed top that meets the berm) + end walls
-  const sector: Ring = [];
-  for (let k = 0; k <= SEG; k++) sector.push(P(RF + 1.15, thAt(k)));
-  for (let k = SEG; k >= 0; k--) sector.push(P(RIN, thAt(k)));
-  bag.add('concrete', kit.prism(sector, [], H - 0.05, 0.22));
-  bag.addColor('#7ea653', kit.flat(sector, [], H + 0.18));
-  for (const th of [TA, TB]) {
-    const a = P(RIN, th), b = P(RF, th), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    bag.add('plaster', kit.box(L, H, 0.3, (a[0] + b[0]) / 2, H / 2, (a[1] + b[1]) / 2, kit.yawAlong(a, b)));
+  // upper block: promenade-level top (paved, like the promenade), cream wall facing the court with a stained foot
+  bag.add('paver', kit.flat(band(RIN, RW), [], YT + 0.01));
+  for (let k = 0; k < SEG; k++) {
+    chord(RW, k, 'cream', YT - H + 0.05, 0.3, (YT + H) / 2);
+    chord(RW + 0.16, k, '#b9b29f', 0.35, 0.04, H + 0.17);
+    chord(RW, k, 'cream', 0.25, 0.4, YT + 0.12);       // coping
+    chord(RW, k, 'metal', 0.06, 0.06, YT + 1.05);      // pipe railing
+    chord(RW, k, 'metal', 0.04, 0.04, YT + 0.65);
+    const [px, pz] = P(RW, thAt(k));
+    bag.add('metal', B(0.06, 0.85, 0.06, px, YT + 0.67, pz));
   }
-  // one flat front per stall (chord of the arc), with hatches, chajja, fascia and a name board
+  // flat stall roof slab (out to the chajja lip) + end walls
+  bag.add('concrete', kit.prism(band(RW - 0.1, RF + 1.15), [], H - 0.05, 0.22));
+  for (const th of [TA, TB]) {
+    const a = P(RIN, th), b = P(RW, th), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    bag.add('cream', B(L, YT, 0.3, (a[0] + b[0]) / 2, YT / 2, (a[1] + b[1]) / 2, kit.yawAlong(a, b)));
+    const c = P(RF, th);
+    bag.add('cream', B(RF - RW, H, 0.3, (b[0] + c[0]) / 2, H / 2, (b[1] + c[1]) / 2, kit.yawAlong(b, c)));
+  }
+  // one flat front per stall (chord of the arc): glazed hatches over a cream dado, yellow stripes, green fascia, a board
   ths.forEach((s, i) => {
     const a = P(RF, thAt(4 * i)), b = P(RF, thAt(4 * i + 4));
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dir: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
@@ -557,21 +615,50 @@ function oatStalls(bag: GeoBag, kit: KitT, fpSac: Ring, fpOat: Ring, out: Out) {
     const e: Edge = { a, b, len, dir, normal, rotY: kit.yawAlong(a, b), mid };
     onWall(bag, kit, 'plaster', e, len / 2, -0.2, len + 0.1, H, 0.4, H / 2);
     onWall(bag, kit, 'concrete', e, len / 2, 0, len + 0.1, PL, 0.6, PL / 2);
-    const nh = 2;
-    for (let k = 0; k < nh; k++) counter(bag, kit, e, (len * (k + 0.5)) / nh, len / nh - 0.7);
-    onWall(bag, kit, 'concrete', e, len / 2, 0.55, len, 0.15, 1.1, PL + 2.95);
-    onWall(bag, kit, FASCIA, e, len / 2, 1.1, len, 0.5, 0.08, PL + 2.8);
-    onWall(bag, kit, FASCIA, e, len / 2, 0.04, len, 0.55, 0.08, PL + 2.72);
-    if (i > 0) onWall(bag, kit, 'band', e, 0, 0.05, 0.35, H, 0.25, H / 2); // pilaster between stalls
-    out.signs.push(signOn(kit, e, len / 2, PL + 2.55, 1.16, { text: s.text, sub: s.sub, w: Math.min(len - 0.6, 4.6), h: 0.62, bg: s.bg, fg: s.fg }));
+    onWall(bag, kit, '#efe4c4', e, len / 2, 0.03, len, 1.05, 0.08, PL + 0.52);   // cream dado
+    const nh = 3, hw = len / nh;
+    for (let k = 0; k < nh; k++) {
+      const t = hw * (k + 0.5);
+      onWall(bag, kit, 'dark', e, t, 0.03, hw - 0.35, 1.25, 0.08, PL + 1.75);
+      onWall(bag, kit, 'glass', e, t, 0.07, hw - 0.35, 1.25, 0.03, PL + 1.75);
+      onWall(bag, kit, 'stone', e, t, 0.22, hw - 0.2, 0.07, 0.42, PL + 1.08);
+      onWall(bag, kit, 'yellow', e, hw * k, 0.06, 0.14, 1.05, 0.04, PL + 0.52); // yellow stripe at each mullion
+      onWall(bag, kit, STALL_GREEN, e, hw * k, 0.06, 0.12, 1.3, 0.1, PL + 1.75);
+    }
+    onWall(bag, kit, STALL_GREEN, e, len / 2, 0.55, len, 0.18, 1.1, PL + 2.6);    // soffit
+    onWall(bag, kit, STALL_GREEN, e, len / 2, 1.1, len, 0.55, 0.1, PL + 2.8);     // fascia
+    if (i > 0) onWall(bag, kit, STALL_GREEN, e, 0, 0.05, 0.25, H, 0.2, H / 2);    // post between stalls
+    out.signs.push(signOn(kit, e, len / 2, PL + 2.72, 1.24, { text: s.text, sub: s.sub, w: Math.min(len - 0.6, 4.6), h: 0.72, bg: s.bg, fg: s.fg }));
     const front = kit.onEdge(e, len / 2, 2.0);
     out.labels.push({ name: s.name, pos: new THREE.Vector3(front[0], 0, front[1]), height: 4 });
     out.doors.push({ name: s.name, pos: front });
   });
-  const back: Ring = [];
-  for (let k = 0; k <= SEG; k++) back.push(P(RF, thAt(k)));
-  for (let k = SEG; k >= 0; k--) back.push(P(RIN, thAt(k)));
-  out.colliders.push(back);
+  out.colliders.push(band(RIN, RF));
+
+  // ---------------- the green lean-to over the western half (Non-Veg + Shinestar), long timber tables under it
+  const K1 = SEG / 2, R0 = RF + 1.1, R1 = RF + 7.5, Y0 = H + 0.05, Y1 = H - 0.35;
+  const green = new THREE.Color('#5fae8c');
+  for (let k = 0; k < K1; k++) {
+    const a0 = P(R0, thAt(k)), b0 = P(R0, thAt(k + 1)), a1 = P(R1, thAt(k)), b1 = P(R1, thAt(k + 1));
+    triT(trans, green, 0.6, a0[0], Y0, a0[1], b0[0], Y0, b0[1], b1[0], Y1, b1[1], a0[0], Y0, a0[1], b1[0], Y1, b1[1], a1[0], Y1, a1[1]);
+    chord(R1, k, '#3f6f5a', 0.16, 0.12, Y1 - 0.05);   // outer gutter beam
+  }
+  for (const f of [0.33, 0.66]) for (let k = 0; k < K1; k++) chord(R0 + (R1 - R0) * f, k, 'white', 0.07, 0.07, Y0 + (Y1 - Y0) * f - 0.08);
+  for (let k = 0; k <= K1; k += 2) {
+    const th = thAt(k), [ox, oz] = P(R1, th), [ix, iz] = P(R0, th), L = R1 - R0;
+    const g = new THREE.BoxGeometry(0.1, 0.2, Math.hypot(L, Y0 - Y1)).rotateX(Math.atan2(Y0 - Y1, L)).rotateY(th).translate((ox + ix) / 2, (Y0 + Y1) / 2 - 0.12, (oz + iz) / 2);
+    bag.add('white', g);
+    if (!clear(ox, oz, 0.1)) continue;
+    bag.add('white', kit.cylinder(0.07, 0.07, Y1, ox, Y1 / 2, oz, 6));
+    bag.add('concrete', B(0.5, 0.3, 0.5, ox, 0.15, oz));
+    out.colliders.push(sq([ox, oz], 0.12));
+  }
+  // separate long tables square to the counters, one per two arc segments (~2.6 m apart)
+  for (let k = 1; k < K1; k += 2) {
+    const th = thAt(k), [x, z] = P(RF + 4.4, th);
+    if (clear(x, z, 0.9)) picnicTable(bag, kit, x, z, th + Math.PI / 2, 2.6);
+  }
+  return band(R0 - 1.2, R1 + 1.0, 0, K1);
 }
 
 // ====================================================================== courtyard fountain

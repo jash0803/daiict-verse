@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * and on Medium/High it adds the dark contact the shadow map is too soft and coarse to give.
  * Two draw calls total: a static mesh (trees, set once) and a dynamic one (movers, refilled every frame).
  */
-export interface BlobSpot { x: number; z: number; r: number; a?: number }
+export interface BlobSpot { y?: number; x: number; z: number; r: number; a?: number }
 
 let tex: THREE.CanvasTexture | null = null;
 function blobTexture() {
@@ -77,7 +77,7 @@ export class BlobShadows {
         const dx = s.x - cx, dz = s.z - cz;
         if (dx * dx + dz * dz > r2) continue;
         const d = s.r * 2;
-        m.setMatrixAt(n++, _m.makeScale(d, 1, d).setPosition(s.x, this.groundAt(s.x, s.z) + 0.035, s.z));
+        m.setMatrixAt(n++, _m.makeScale(d, 1, d).setPosition(s.x, (s.y ?? this.groundAt(s.x, s.z)) + 0.035, s.z));
       }
     }
     m.count = n;

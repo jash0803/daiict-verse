@@ -81,7 +81,7 @@ The recipe is simple: OpenStreetMap footprints turned into low-poly 3D buildings
 
 DA-IICT Verse is meant to be a **chill sandbox**. There's no ending: you wander, do quests, play minigames, and hang out. You start as a **Fresher** at the Main Gate and level up to Alumni.
 
-It stays a **static site**: no backend, accounts, server leaderboards or chat. Sharing happens through screenshots and easter eggs people talk about. The detailed feature queue lives in **[docs/IDEAS.md](docs/IDEAS.md)**, and the building queue in [docs/BUILDING_AGENTS.md](docs/BUILDING_AGENTS.md).
+It stays a **static site**: no backend, accounts, server leaderboards or chat. Sharing happens through screenshots and easter eggs people talk about. Planned features are tracked in project issues and discussed in pull requests.
 
 | Phase | What | Status |
 |---|---|---|
@@ -125,8 +125,6 @@ npm run dev        # open the URL it prints (usually http://localhost:5173)
 | `npm run dev` | Starts the dev server with hot reload |
 | `npm run build` | Type-checks with `tsc`, then builds to `dist/` |
 | `npm run preview` | Serves the production build locally |
-| `npm run fetch-osm` | Rebuilds `src/data/campus.json` from the cached OSM response (add `-- --refresh` to download fresh data) |
-| `npm run shoot -- <slug\|osmId\|campus>` | Renders screenshots of one building module (or the whole campus) in a headless browser and prints its triangle and draw-call counts |
 
 **Dev tips**
 - Add `?hour=21` to the URL to see the campus at 9 PM (any value from 0–24 works).
@@ -158,13 +156,6 @@ src/
   content/              All game text: NPC lines, quests, shops, achievements, festivals, loading tips
   audio/                Radio stations
   ui/                   Loading screen, settings, minimap, full map, labels, waypoint, speech bubbles, photo mode, radio, event banner, systems HUD
-docs/
-  DESIGN.md             Game design
-  IDEAS.md              Feature queue and the rules for feature work
-  BUILDING_AGENTS.md    Building queue
-scripts/
-  fetch-osm.mjs         OSM → campus.json pipeline
-  shoot.mjs             Headless screenshot and budget tool
 ```
 
 **Coordinates:** everything is in **metres**, with the origin at the campus centroid. `x` points east and `z` points south.
@@ -176,7 +167,7 @@ Contributions are welcome, and you don't have to be a graphics programmer. Here 
 - **Fix the map.** If a building is missing, has the wrong height, or has no name, fix it on [OpenStreetMap](https://www.openstreetmap.org/way/398144592). Then everyone benefits, including this game.
 - **Write lines.** NPC chatter, campus memes, Hinglish and Gujarati one-liners.
 - **Refine landmarks.** Share photos of buildings that look off, or improve their modules in `src/buildings/`.
-- **Write code.** Sounds, photo frames, easter eggs, minigames, more festival stages, performance work. See [docs/IDEAS.md](docs/IDEAS.md) for the queue.
+- **Write code.** Sounds, photo frames, easter eggs, minigames, more festival stages, performance work. Check the project issues for planned work, or propose an idea in a pull request.
 
 Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup, conventions, and how to edit OpenStreetMap properly.
 

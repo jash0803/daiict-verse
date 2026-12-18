@@ -74,6 +74,10 @@
 .sys-toast.xp { color: #8a5a0e; }
 .sys-toast.money { color: var(--leaf); }
 .sys-toast .ico { font-size: 18px; }
+.sys-toast-body { display: grid; gap: 2px; min-width: 0; }
+.sys-totals { color: #8a5a0e; font-weight: 700; }
+.sys-totals:empty { display: none; }
+.sys-toast.gold .sys-totals { color: inherit; }
 @keyframes sys-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } }
 
 .sys-prompt { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); border: 0; padding: 11px 18px; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; animation: sys-in 0.2s; }
@@ -152,18 +156,12 @@
   .hud-info { width: 210px; }
   .sys-events-btn, .sys-clubs-btn { padding: 0 12px; font-size: 13px; }
   .sys-events-btn kbd, .sys-clubs-btn kbd, .sys-prompt kbd, .sys-status kbd { display: none; }
-  /* Phones: one toast (systemsHud.phoneToast) in the empty right column, clear of the level card and the view centre. */
+  /* Phones: one toast (systemsHud.show) in the empty right column, clear of the level card and the view centre. */
   .sys-toasts { top: 84px; left: auto; right: 12px; transform: none; align-items: flex-end; max-width: calc(100vw - 236px); }
   .sys-toast, .sys-toast.gold { padding: 6px 10px; gap: 6px; font-size: 12px; border-radius: 12px; }
   .sys-toast .ico { font-size: 15px; }
-  .sys-toast-body { display: grid; gap: 3px; min-width: 0; }
-  .sys-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .sys-chips:empty { display: none; }
-  .sys-chip { font: 700 10px 'DM Sans', sans-serif; padding: 1px 6px; border-radius: 999px; background: rgba(43, 33, 27, 0.08); }
-  .sys-chip.xp { color: #8a5a0e; }
-  .sys-chip.money { color: var(--leaf); }
-  .sys-toast.gold .sys-chip { background: rgba(246, 210, 138, 0.15); color: #f6d28a; }
-  .sys-prompt { left: 14px; transform: none; bottom: 124px; } /* above the speedometer + place card */
+  /* Phones: centred, above the ride buttons + minimap. max-content stops `left: 50%` wrapping the label at half width. */
+  .sys-prompt { bottom: 200px; width: max-content; max-width: calc(100vw - 24px); }
   .sys-board .cols { grid-template-columns: 1fr; }
 }
 /* The tour row already shows the distance to its stop, so don't repeat it with the 📍 row. */
